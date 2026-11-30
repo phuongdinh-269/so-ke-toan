@@ -305,7 +305,7 @@ input.open-input[type=number]{width:110px;height:26px;padding:0 6px;font-size:12
 .check input{width:15px;height:15px;accent-color:var(--blue)}
 .pay-row{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px;padding:9px 12px;background:#f8fbfd;border:1px solid #e7eef3}
 .pay-method{display:inline-flex;align-items:center;gap:6px}
-.pay-method select{height:28px;width:auto;min-width:178px;border:1px solid #ccc;border-radius:2px;background:#fff;padding:0 6px;font-size:12px;font-family:inherit;color:var(--text)}
+.pay-method select{height:28px;width:auto;min-width:178px;max-width:300px;border:1px solid #ccc;border-radius:2px;background:#fff;padding:0 6px;font-size:12px;font-family:inherit;color:var(--text)}
 .pay-method.disabled{opacity:.55}
 .pay-advance{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pay-advance select{height:28px;width:auto;min-width:210px;border:1px solid #ccc;border-radius:2px;background:#fff;padding:0 6px;font-size:12px;font-family:inherit;color:var(--text)}
@@ -402,7 +402,7 @@ input.open-input[type=number]{width:110px;height:26px;padding:0 6px;font-size:12
 .help-pay-demo .check{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:bold;color:var(--ink-2)}
 .help-pay-demo .check input{width:15px;height:15px;accent-color:var(--tea)}
 .help-pay-demo .pay-method{display:inline-flex;align-items:center;gap:6px}
-.help-pay-demo .pay-method select{height:28px;width:auto;min-width:178px;border:1px solid #ccc;border-radius:6px;background:#fff;padding:0 6px;font-size:12px;font-family:inherit;color:var(--text)}
+.help-pay-demo .pay-method select{height:28px;width:auto;min-width:178px;max-width:340px;border:1px solid #ccc;border-radius:6px;background:#fff;padding:0 6px;font-size:12px;font-family:inherit;color:var(--text)}
 .help-pay-list{margin:0;padding-left:18px;color:#4d6660;font-size:12px;line-height:1.55}
 .help-pay-list li{margin-bottom:5px}
 .help-pay-list strong{color:var(--ink)}
@@ -1947,7 +1947,6 @@ input.open-input[type=number]{border-radius:10px;height:28px}
           <span class="muted small">Hình thức / tài khoản</span>
           <select id="rcMethod">
             <option value="cash">Tiền mặt (TK 1111)</option>
-            <option value="bank">Ngân hàng (TK 1121)</option>
           </select>
         </span>
         <span class="muted small">Bỏ chọn nếu chưa thanh toán và chưa ghi nhận dòng tiền.</span>
@@ -2116,7 +2115,6 @@ input.open-input[type=number]{border-radius:10px;height:28px}
           <span class="muted small">Hình thức / tài khoản</span>
           <select id="docMethod">
             <option value="cash">Tiền mặt (TK 1111)</option>
-            <option value="bank">Ngân hàng (TK 1121)</option>
           </select>
         </span>
         <span class="muted small">Bỏ chọn nếu phiếu chưa thanh toán và chưa ghi nhận dòng tiền.</span>
@@ -2264,7 +2262,7 @@ input.open-input[type=number]{border-radius:10px;height:28px}
         <div class="help-step"><strong>1. Nhập số dư đầu kỳ</strong><span>Vào <a class="link-blue" data-action="open-data-from-help">Dữ liệu &amp; cài đặt</a> → khai báo tiền mặt, ngân hàng, công nợ và tồn kho trước khi nhập chứng từ.</span></div>
         <div class="help-step"><strong>2. Bán hàng</strong><span>Hàng hóa → Xuất hàng → “+ Tạo phiếu xuất”. Chọn khách hàng, thêm dòng hàng. Thu tiền ngay thì tích “Đã thanh toán” và chọn tiền mặt/ngân hàng; thu sau thì bỏ tích để ghi công nợ.</span></div>
         <div class="help-step"><strong>3. Nhập hàng &amp; kho</strong><span>Hàng hóa → Nhập hàng → “+ Tạo phiếu nhập”. Trả tiền ngay thì tích “Đã thanh toán” và chọn phương thức; mua chịu thì bỏ tích để vào công nợ. Phiếu NKTP sửa tại Lệnh sản xuất.</span></div>
-        <div class="help-step"><strong>4. Thanh toán ngay</strong><span>Ngay trên phiếu bán/nhập, tích “Đã thanh toán” rồi chọn “Hình thức / tài khoản” (Tiền mặt TK 1111 hoặc Ngân hàng TK 1121). Khi lưu, hệ thống tự tạo phiếu thu/chi cùng mã chứng từ và cập nhật quỹ.</span></div>
+        <div class="help-step"><strong>4. Thanh toán ngay</strong><span>Ngay trên phiếu bán/nhập, tích “Đã thanh toán” rồi chọn “Hình thức / tài khoản” (Tiền mặt TK 1111 hoặc đúng tài khoản ngân hàng, VD: Vietcombank · 0071000123456). Khi lưu, hệ thống tự tạo phiếu thu/chi cùng mã chứng từ và cập nhật quỹ.</span></div>
         <div class="help-step"><strong>5. Chưa thanh toán &amp; công nợ</strong><span>Nếu chưa thu/trả, bỏ tích “Đã thanh toán”: phiếu ghi nhận Chưa thanh toán và giá trị được cộng vào công nợ phải thu/phải trả. Thu/trả sau thì mở lại phiếu, tích “Đã thanh toán”, chọn hình thức/tài khoản rồi Lưu.</span></div>
         <div class="help-step"><strong>6. Ghi nhận chi phí</strong><span>Thu &amp; Chi → Hạch toán chi phí → “+ Ghi nhận chi phí”. Mỗi dòng là một khoản chi; chọn nguồn tiền mặt/ngân hàng/tạm ứng.</span></div>
         <div class="help-step"><strong>7. Tạm ứng nhân viên</strong><span>Thu &amp; Chi → Tạm ứng – hoàn ứng → “+ Tạo tạm ứng / hoàn ứng”. Chi tiêu từ tạm ứng được trừ tự động khi ghi chi phí.</span></div>
@@ -2277,19 +2275,19 @@ input.open-input[type=number]{border-radius:10px;height:28px}
           <label class="check"><input type="checkbox" checked tabindex="-1"> Đã thanh toán</label>
           <span class="pay-method">
             <span class="muted small">Hình thức / tài khoản</span>
-            <select tabindex="-1">
-              <option>Tiền mặt (TK 1111)</option>
-              <option>Ngân hàng (TK 1121)</option>
+            <select id="helpPayDemoMethod" tabindex="-1">
+              <option value="cash">Tiền mặt (TK 1111)</option>
             </select>
           </span>
           <span class="muted small">Bỏ chọn nếu phiếu chưa thanh toán và chưa ghi nhận dòng tiền.</span>
         </div>
         <ul class="help-pay-list">
           <li><strong>Tích “Đã thanh toán”</strong> khi khách đã trả tiền ngay (phiếu bán) hoặc đã trả tiền cho nhà cung cấp ngay (phiếu nhập).</li>
-          <li><strong>Chọn “Hình thức / tài khoản”</strong>: Tiền mặt (TK 1111) nếu thu/chi tại quỹ tiền mặt; Ngân hàng (TK 1121) nếu thu/chi qua tài khoản ngân hàng. Ô này chỉ chọn được khi “Đã thanh toán” đang được tích.</li>
+          <li><strong>Chọn “Hình thức / tài khoản”</strong>: Tiền mặt (TK 1111) nếu thu/chi tại quỹ tiền mặt; hoặc chọn đúng tài khoản ngân hàng (VD: Vietcombank · 0071000123456) nếu thu/chi qua ngân hàng. Danh sách tài khoản lấy từ Dữ liệu &amp; cài đặt → Tài khoản ngân hàng. Ô này chỉ chọn được khi “Đã thanh toán” đang được tích.</li>
           <li><strong>Khi bấm Lưu</strong> với “Đã thanh toán”: phần mềm tự tạo phiếu thu (bán hàng) hoặc phiếu chi (nhập hàng) cùng mã chứng từ, cập nhật số dư quỹ và hiển thị phiếu ở trạng thái Đã thanh toán.</li>
           <li><strong>Bỏ tích “Đã thanh toán”</strong> khi chưa thu/trả: không tạo phiếu thu/chi; phiếu hiển thị Chưa thanh toán và giá trị được cộng vào công nợ phải thu (bán hàng) hoặc phải trả (nhập hàng) tại Báo cáo → Công nợ.</li>
           <li><strong>Thu/trả sau</strong>: mở lại phiếu, tích “Đã thanh toán”, chọn hình thức/tài khoản rồi Lưu để ghi nhận phiếu thu/chi và giảm công nợ.</li>
+          <li><strong>Liên kết báo cáo</strong>: trạng thái thanh toán trên phiếu hiển thị tên tài khoản; bấm vào để mở phiếu thu/chi. Sổ quỹ, sổ tiền gửi ngân hàng và Báo cáo lọc theo đúng tài khoản; phiếu chưa thanh toán bấm để mở báo cáo công nợ.</li>
         </ul>
       </div>
       <h4>Mẹo dùng nhanh</h4>
@@ -2793,6 +2791,75 @@ function bankAccountLabel(a, withNumber) {
 
 function getBankAccount(id) { return (db.bankAccounts || []).find(a => a.id === id) || null; }
 
+function linkedCashForRecord(rec) {
+  if (!rec) return null;
+  return (db.cash || []).find(c => (rec.cashId && c.id === rec.cashId) || (rec.code && c.ref === rec.code)) || null;
+}
+
+function payMethodValue(rec) {
+  const accounts = db.bankAccounts || [];
+  if (!rec) return 'cash';
+  if (rec.method === 'advance') return 'advance';
+  if (rec.method === 'bank') {
+    const tx = linkedCashForRecord(rec);
+    const candidates = [rec.bankAccountId, tx ? tx.bankAccountId : '', accounts[0] ? accounts[0].id : ''];
+    const id = candidates.find(x => x && getBankAccount(x));
+    return id ? 'bank:' + id : 'bank';
+  }
+  return 'cash';
+}
+
+function parsePayMethod(value) {
+  const v = String(value || 'cash');
+  if (v === 'advance') return { method: 'advance', bankAccountId: null };
+  if (v.indexOf('bank:') === 0) {
+    const id = v.slice(5);
+    const first = (db.bankAccounts || [])[0];
+    return { method: 'bank', bankAccountId: getBankAccount(id) ? id : (first ? first.id : null) };
+  }
+  if (v === 'bank') {
+    const first = (db.bankAccounts || [])[0];
+    return { method: 'bank', bankAccountId: first ? first.id : null };
+  }
+  return { method: 'cash', bankAccountId: null };
+}
+
+function payMethodOptions(selected, includeAdvance) {
+  const accounts = db.bankAccounts || [];
+  let html = '<option value="cash"' + (selected === 'cash' ? ' selected' : '') + '>Tiền mặt (TK 1111)</option>';
+  if (accounts.length) {
+    html += '<optgroup label="Tài khoản ngân hàng (TK 1121)">' + accounts.map(a => {
+      const value = 'bank:' + a.id;
+      return '<option value="' + value + '"' + (selected === value ? ' selected' : '') + '>' + esc(bankAccountLabel(a, true)) + '</option>';
+    }).join('') + '</optgroup>';
+  } else {
+    html += '<option value="bank"' + (selected === 'bank' ? ' selected' : '') + '>Ngân hàng (TK 1121)</option>';
+  }
+  if (includeAdvance) html += '<option value="advance"' + (selected === 'advance' ? ' selected' : '') + '>Tạm ứng nhân viên</option>';
+  return html;
+}
+
+function payStatusTag(rec, type) {
+  if (!rec || !rec.paid) {
+    const report = type === 'export' || type === 'ar' ? 'ar-invoice' : 'ap-invoice';
+    return '<a class="tag tag-red ref-link" data-debt-report="' + report + '" title="Chưa thanh toán · Xem báo cáo công nợ">Chưa thanh toán</a>';
+  }
+  const tx = linkedCashForRecord(rec);
+  const method = rec.method || (tx ? tx.method : 'cash');
+  if (method !== 'bank') {
+    const title = 'Tiền mặt (TK 1111)' + (tx ? ' · Bấm để mở phiếu ' + tx.code : '');
+    return tx
+      ? '<a class="tag tag-green ref-link" data-cash-jump="cashbook" data-cash-code="' + esc(tx.code) + '" title="' + esc(title) + '">Tiền mặt</a>'
+      : '<span class="tag tag-green" title="' + esc(title) + '">Tiền mặt</span>';
+  }
+  const acct = getBankAccount(rec.bankAccountId || (tx ? tx.bankAccountId : ''));
+  const full = 'Ngân hàng (TK 1121)' + (acct ? ' · ' + bankAccountLabel(acct, true) : '') + (tx ? ' · Bấm để mở phiếu ' + tx.code : '');
+  const label = acct ? bankAccountLabel(acct) : 'Ngân hàng';
+  return tx
+    ? '<a class="tag tag-blue ref-link" data-cash-jump="bankbook" data-cash-code="' + esc(tx.code) + '" title="' + esc(full) + '">' + esc(label) + '</a>'
+    : '<span class="tag tag-blue" title="' + esc(full) + '">' + esc(label) + '</span>';
+}
+
 function bankOpeningTotal() { return (db.bankAccounts || []).reduce((s, a) => s + (Number(a.opening) || 0), 0); }
 
 function seedBankAccounts(total) {
@@ -2819,6 +2886,19 @@ function ensureBankAccounts() {
   (db.cash || []).forEach(c => {
     if (c.method === 'bank' && ids.indexOf(c.bankAccountId) === -1) c.bankAccountId = ids[0];
   });
+  const syncRecord = rec => {
+    if (!rec) return;
+    if (rec.method !== 'bank') { rec.bankAccountId = null; return; }
+    const linked = linkedCashForRecord(rec);
+    let id = rec.bankAccountId && ids.indexOf(rec.bankAccountId) !== -1 ? rec.bankAccountId : '';
+    if (!id && linked && ids.indexOf(linked.bankAccountId) !== -1) id = linked.bankAccountId;
+    if (!id) id = ids[0] || null;
+    rec.bankAccountId = id;
+    if (linked && linked.method === 'bank' && ids.indexOf(linked.bankAccountId) === -1) linked.bankAccountId = id;
+  };
+  (db.docs || []).forEach(syncRecord);
+  (db.materialReceipts || []).forEach(syncRecord);
+  (db.expenses || []).forEach(syncRecord);
   db.openingBank = bankOpeningTotal();
 }
 
@@ -4103,8 +4183,7 @@ function renderProducts() {
 
 function payTag(doc) {
   if (doc.source === 'production') return '<span class="tag tag-blue">Nhập từ SX</span>';
-  if (!doc.paid) return '<span class="tag tag-red">Chưa thanh toán</span>';
-  return '<span class="tag ' + (doc.method === 'bank' ? 'tag-blue' : 'tag-green') + '">' + methodLabel(doc.method) + '</span>';
+  return payStatusTag(doc, doc.type);
 }
 
 function renderDocs(type) {
@@ -4159,7 +4238,7 @@ function renderDocs(type) {
         '<th>Mặt hàng</th>' +
         '<th class="num">Tổng tiền<span class="th-filter">⋮</span></th>' +
         (isImp ? '' : '<th class="num">Lợi nhuận</th>') +
-        '<th>Thanh toán</th>' +
+        '<th>Thanh toán / tài khoản</th>' +
         '<th></th>' +
       '</tr></thead><tbody>' + rows + '</tbody></table>';
   if (wrap) wrap.innerHTML = tableHtml;
@@ -5267,7 +5346,7 @@ function receiptTableHtml(list) {
       const m = db.materials.find(x => x.id === l.materialId);
       return '<tr><td>' + esc(m ? m.name : 'Nguyên liệu đã xóa') + '</td><td class="num">' + qty(l.qty) + ' ' + esc(m ? m.unit : '') + '</td><td class="num">' + money(l.price) + '</td><td class="num">' + money(Number(l.qty) * Number(l.price)) + '</td></tr>';
     }).join('');
-    const pay = r.paid ? '<span class="tag tag-green">Đã thanh toán</span>' : '<span class="tag tag-red">Chưa thanh toán</span>';
+    const pay = payStatusTag(r, 'import');
     return '<tr class="doc-row">' +
         '<td class="nowrap"><span class="caret">▸</span> <strong>' + esc(r.code) + '</strong></td>' +
         '<td class="nowrap">' + fmtDate(r.date) + '</td>' +
@@ -5283,7 +5362,7 @@ function receiptTableHtml(list) {
       '</div></td></tr>';
   }).join('');
   return '<table class="grid">' +
-      '<thead><tr><th>Mã phiếu<span class="th-filter">⋮</span></th><th>Ngày<span class="th-filter">⋮</span></th><th>Nhà cung cấp<span class="th-filter">⋮</span></th><th>Nguyên liệu</th><th class="num">Tổng tiền</th><th>Thanh toán</th><th></th></tr></thead>' +
+      '<thead><tr><th>Mã phiếu<span class="th-filter">⋮</span></th><th>Ngày<span class="th-filter">⋮</span></th><th>Nhà cung cấp<span class="th-filter">⋮</span></th><th>Nguyên liệu</th><th class="num">Tổng tiền</th><th>Thanh toán / tài khoản</th><th></th></tr></thead>' +
       '<tbody>' + rows + '</tbody>' +
     '</table>';
 }
@@ -5661,6 +5740,10 @@ function openProductionGroup(mode, value) {
 function jumpToCash(method, code) {
   closeModal('#expenseModal');
   const isBank = method === 'bank';
+  if (isBank) {
+    const tx = (db.cash || []).find(c => c.code === code);
+    state.bankbookAccount = tx && tx.bankAccountId && getBankAccount(tx.bankAccountId) ? tx.bankAccountId : 'all';
+  }
   const prefix = isBank ? 'bankbook' : 'cashbook';
   const from = $('#' + prefix + 'From');
   const to = $('#' + prefix + 'To');
@@ -6176,7 +6259,7 @@ function renderAccountBook(method) {
     '<tr>' +
       '<td class="nowrap">' + bookCodeHtml(c) + '</td>' +
       '<td class="nowrap">' + fmtDate(c.date) + '</td>' +
-      (isCash ? '' : '<td class="nowrap">' + esc(bankAccountLabel(getBankAccount(c.bankAccountId), true)) + '</td>') +
+      (isCash ? '' : '<td class="nowrap">' + (c.bankAccountId ? '<a class="code-link" data-book-bank-account="' + esc(c.bankAccountId) + '" title="Lọc sổ theo tài khoản này">' + esc(bankAccountLabel(getBankAccount(c.bankAccountId), true)) + '</a>' : esc(bankAccountLabel(getBankAccount(c.bankAccountId), true))) + '</td>') +
       '<td>' + esc(c.note || lineSummary(cashLines(c), c.category)) + '</td>' +
       '<td>' + esc(c.partner || '—') + '</td>' +
       '<td class="num pos">' + (c.type === 'in' ? money(c.amount) : '') + '</td>' +
@@ -6373,8 +6456,9 @@ function renderExpenses() {
   const rows = list.map(e => {
     const month = monthKey(e.date);
     const alloc = (db.costAllocations || []).find(a => a.month === month);
-    const book = e.method === 'bank' ? 'bankbook' : 'cashbook';
     const cashTx = e.cashId ? db.cash.find(c => c.id === e.cashId) : db.cash.find(c => c.expenseId === e.id || c.ref === e.code);
+    const payMethod = cashTx ? cashTx.method : (e.method === 'bank' ? 'bank' : 'cash');
+    const book = payMethod === 'bank' ? 'bankbook' : 'cashbook';
     const payCode = cashTx ? cashTx.code : e.code;
     const empRec = e.employeeId ? getEmployee(e.employeeId) : (e.partnerId ? null : findEmployeeByName(e.partner));
     const partnerRec = !empRec ? (e.partnerId ? getPartner(e.partnerId) : findPartnerByName(e.partner)) : null;
@@ -6385,10 +6469,12 @@ function renderExpenses() {
         : esc(e.partner || '—'));
     const advUsage = !!e.advanceId;
     const advCode = e.advanceCode || ((db.advances || []).find(a => a.id === e.advanceId) || {}).code || '';
+    const payAcct = payMethod === 'bank' ? getBankAccount(e.bankAccountId || (cashTx ? cashTx.bankAccountId : '')) : null;
+    const payTitle = 'Xem phiếu chi liên kết' + (payMethod === 'bank' && payAcct ? ' · ' + bankAccountLabel(payAcct, true) : '');
     const pay = e.paid
       ? (advUsage
         ? '<a class="tag tag-orange ref-link" data-action="open-advances-from-expense" data-code="' + esc(advCode) + '" title="Xem chứng từ tạm ứng">Từ tạm ứng</a>'
-        : '<a class="tag tag-green ref-link" data-cash-jump="' + book + '" data-cash-code="' + esc(payCode) + '" title="Xem phiếu chi liên kết">Đã thanh toán</a>')
+        : '<a class="tag ' + (payMethod === 'bank' ? 'tag-blue' : 'tag-green') + ' ref-link" data-cash-jump="' + book + '" data-cash-code="' + esc(payCode) + '" title="' + esc(payTitle) + '">' + esc(payMethod === 'bank' && payAcct ? bankAccountLabel(payAcct) : 'Tiền mặt') + '</a>')
       : '<span class="tag tag-red">Chưa thanh toán</span>';
     const payLink = e.paid ? '' : '<a class="link-blue" data-action="pay-expense" data-id="' + e.id + '">Thanh toán</a><span class="sep">|</span>';
     const kind = expenseCostKind(e);
@@ -6877,7 +6963,8 @@ function reportCashFlowHtml(from, to) {
 }
 
 function reportCashDetailHtml(method, from, to, accountId) {
-  const specificBank = method === 'bank' && accountId && accountId !== 'all' ? getBankAccount(accountId) : null;
+  const isBank = method === 'bank';
+  const specificBank = isBank && accountId && accountId !== 'all' ? getBankAccount(accountId) : null;
   const base = method === 'cash' ? db.openingCash : (specificBank ? (Number(specificBank.opening) || 0) : bankOpeningTotal());
   const account = method === 'cash' ? 'TK 1111' : ('TK 1121' + (specificBank ? ' · ' + bankAccountLabel(specificBank, true) : ''));
   let opening = Number(base) || 0;
@@ -6894,9 +6981,14 @@ function reportCashDetailHtml(method, from, to, accountId) {
   const rows = list.map(c => {
     const amt = Number(c.amount) || 0;
     if (c.type === 'in') { sumIn += amt; balance += amt; } else { sumOut += amt; balance -= amt; }
+    const acctLabel = bankAccountLabel(getBankAccount(c.bankAccountId), true);
+    const acctCell = isBank
+      ? '<td class="nowrap">' + (c.bankAccountId ? '<a class="code-link" data-report-bank-account="' + esc(c.bankAccountId) + '" title="Lọc sổ theo tài khoản này">' + esc(acctLabel) + '</a>' : esc(acctLabel)) + '</td>'
+      : '';
     return '<tr>' +
       '<td class="nowrap">' + fmtDate(c.date) + '</td>' +
       '<td class="nowrap"><a class="code-link" data-cash-detail="' + esc(c.code) + '" title="Xem chi tiết chứng từ">' + esc(c.code) + '</a></td>' +
+      acctCell +
       '<td>' + esc(c.note || lineSummary(cashLines(c), c.category) || '') + '</td>' +
       '<td>' + esc(c.partner || '—') + '</td>' +
       '<td>' + esc(lineSummary(cashLines(c), c.category) || '—') + '</td>' +
@@ -6906,10 +6998,10 @@ function reportCashDetailHtml(method, from, to, accountId) {
       '<td class="num">' + money(balance) + '</td>' +
     '</tr>';
   }).join('');
-  return '<table class="grid report-grid"><thead><tr><th>Ngày</th><th>Số chứng từ</th><th>Diễn giải</th><th>Đối tượng</th><th>Khoản mục</th><th>Loại</th><th class="num">Thu</th><th class="num">Chi</th><th class="num">Số dư</th></tr></thead><tbody>' +
-    '<tr class="opening-row"><td class="nowrap">' + fmtDate(from) + '</td><td colspan="5"><strong>Số dư đầu kỳ · ' + account + '</strong></td><td class="num">—</td><td class="num">—</td><td class="num strong">' + money(opening) + '</td></tr>' +
+  return '<table class="grid report-grid"><thead><tr><th>Ngày</th><th>Số chứng từ</th>' + (isBank ? '<th>Tài khoản ngân hàng</th>' : '') + '<th>Diễn giải</th><th>Đối tượng</th><th>Khoản mục</th><th>Loại</th><th class="num">Thu</th><th class="num">Chi</th><th class="num">Số dư</th></tr></thead><tbody>' +
+    '<tr class="opening-row"><td class="nowrap">' + fmtDate(from) + '</td><td colspan="' + (isBank ? 6 : 5) + '"><strong>Số dư đầu kỳ · ' + account + '</strong></td><td class="num">—</td><td class="num">—</td><td class="num strong">' + money(opening) + '</td></tr>' +
     rows +
-  '</tbody><tfoot><tr><td colspan="6"><strong>Tổng phát sinh trong kỳ</strong></td><td class="num pos">' + money(sumIn) + '</td><td class="num neg">' + money(sumOut) + '</td><td class="num">' + money(balance) + '</td></tr></tfoot></table>';
+  '</tbody><tfoot><tr><td colspan="' + (isBank ? 7 : 6) + '"><strong>Tổng phát sinh trong kỳ</strong></td><td class="num pos">' + money(sumIn) + '</td><td class="num neg">' + money(sumOut) + '</td><td class="num">' + money(balance) + '</td></tr></tfoot></table>';
 }
 
 function debtPartnerName(name) {
@@ -7851,8 +7943,8 @@ function renderBankAccountsSummary() {
     return;
   }
   const rows = accounts.map(a =>
-    '<tr><td><strong>' + esc(a.bankName) + '</strong></td>' +
-    '<td>' + (a.accountNo ? esc(a.accountNo) : '<span class="muted">—</span>') + '</td>' +
+    '<tr><td><a class="code-link" data-open-bankbook="' + esc(a.id) + '" title="Xem sổ chi tiết ' + esc(bankAccountLabel(a, true)) + '"><strong>' + esc(a.bankName) + '</strong></a></td>' +
+    '<td>' + (a.accountNo ? '<a class="code-link" data-open-bankbook="' + esc(a.id) + '" title="Xem sổ chi tiết ' + esc(bankAccountLabel(a, true)) + '">' + esc(a.accountNo) + '</a>' : '<span class="muted">—</span>') + '</td>' +
     '<td class="num">' + money(a.opening) + '</td>' +
     '<td class="num">' + money(bankAccountBalance(a)) + '</td></tr>'
   ).join('');
@@ -8401,8 +8493,17 @@ function syncPaidMethod(paidId, methodId) {
   const wrap = methodEl.closest('.pay-method');
   if (wrap) wrap.classList.toggle('disabled', !paidEl.checked);
 }
+function renderHelpPayDemo() {
+  const sel = $('#helpPayDemoMethod');
+  if (!sel) return;
+  const first = (db.bankAccounts || [])[0];
+  const value = first ? 'bank:' + first.id : 'cash';
+  sel.innerHTML = payMethodOptions(value, false);
+  sel.value = value;
+}
 function openHelpModal() {
   try { localStorage.setItem('sk_help_seen', '1'); } catch (e) {}
+  renderHelpPayDemo();
   openModal('#helpModal');
 }
 function closeMenus() { $$('.nav-item.open').forEach(x => x.classList.remove('open')); }
@@ -8552,7 +8653,9 @@ function openReceiptModal() {
   $('#rcPartner').value = defSupplier ? defSupplier.id : '';
   state.rcPartnerId = defSupplier ? defSupplier.id : '';
   updatePartnerInfo($('#rcPartnerInfo'), state.rcPartnerId);
-  $('#rcMethod').value = 'bank';
+  const rcPayValue = payMethodValue({ method: 'bank' });
+  $('#rcMethod').innerHTML = payMethodOptions(rcPayValue, false);
+  $('#rcMethod').value = rcPayValue;
   $('#rcPaid').checked = true;
   syncPaidMethod('rcPaid', 'rcMethod');
   $('#rcNote').value = '';
@@ -8628,7 +8731,9 @@ function saveReceipt() {
   const date = $('#rcDate').value;
   const partnerObj = getPartner($('#rcPartner').value);
   const partner = partnerObj ? partnerObj.name : '';
-  const method = $('#rcMethod').value;
+  const rcPay = parsePayMethod($('#rcMethod').value);
+  const method = rcPay.method;
+  const bankAccountId = method === 'bank' ? rcPay.bankAccountId : null;
   const paid = $('#rcPaid').checked;
   const note = $('#rcNote').value.trim();
   if (!date) { toast('Chọn ngày nhập', 'warn'); return; }
@@ -8646,11 +8751,11 @@ function saveReceipt() {
   const lines = state.receiptLines.map(l => ({ materialId: l.materialId, qty: Number(l.qty), price: Number(l.price) }));
   const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
   const code = nextReceiptCode();
-  const rec = { id: uid('r'), code: code, date: date, partner: partner, partnerId: partnerObj ? partnerObj.id : null, note: note, lines: lines, total: total, paid: paid, method: method, cashId: null };
+  const rec = { id: uid('r'), code: code, date: date, partner: partner, partnerId: partnerObj ? partnerObj.id : null, note: note, lines: lines, total: total, paid: paid, method: method, bankAccountId: bankAccountId, cashId: null };
   if (paid) {
     const tx = {
       id: uid('c'), code: code, date: date, type: 'out', category: 'Chi mua NVL',
-      partner: partner || 'Nhà cung cấp NVL', partnerId: partnerObj ? partnerObj.id : null, method: method, amount: total,
+      partner: partner || 'Nhà cung cấp NVL', partnerId: partnerObj ? partnerObj.id : null, method: method, bankAccountId: bankAccountId, amount: total,
       note: 'Phiếu nhập NVL ' + code, ref: code
     };
     db.cash.push(tx);
@@ -9030,7 +9135,9 @@ function openDocModal(mode, id) {
   state.docPartnerId = defPartner ? defPartner.id : '';
   updatePartnerInfo($('#docPartnerInfo'), state.docPartnerId);
   $('#docDate').value = existing ? existing.date : todayISO();
-  $('#docMethod').value = existing ? (existing.method || (state.docMode === 'import' ? 'bank' : 'cash')) : (state.docMode === 'import' ? 'bank' : 'cash');
+  const docPayValue = existing ? payMethodValue(existing) : (state.docMode === 'import' ? payMethodValue({ method: 'bank' }) : 'cash');
+  $('#docMethod').innerHTML = payMethodOptions(docPayValue, false);
+  $('#docMethod').value = docPayValue;
   $('#docPaid').checked = existing ? !!existing.paid : true;
   syncPaidMethod('docPaid', 'docMethod');
   $('#docNote').value = existing ? (existing.note || '') : '';
@@ -9125,7 +9232,9 @@ function saveDoc() {
   const partnerObj = getPartner(partnerValue);
   const partner = partnerObj ? partnerObj.name : (partnerValue === '__legacy__' && existing ? existing.partner : '');
   const paid = $('#docPaid').checked;
-  const method = $('#docMethod').value;
+  const docPay = parsePayMethod($('#docMethod').value);
+  const method = docPay.method;
+  const bankAccountId = method === 'bank' ? docPay.bankAccountId : null;
   const note = $('#docNote').value.trim();
   const orderRef = mode === 'export' ? $('#docOrder').value.trim() : '';
   const contractRef = mode === 'export' ? $('#docContract').value.trim() : '';
@@ -9172,11 +9281,11 @@ function saveDoc() {
     doc = existing;
     Object.assign(doc, {
       date: date, partner: partner, partnerId: partnerObj ? partnerObj.id : null,
-      note: note, lines: lines, total: total, paid: paid, method: method,
+      note: note, lines: lines, total: total, paid: paid, method: method, bankAccountId: bankAccountId,
       order: orderRef, contract: contractRef
     });
   } else {
-    doc = { id: uid('d'), code: genDocCode(mode), type: mode, date: date, partner: partner, partnerId: partnerObj ? partnerObj.id : null, note: note, lines: lines, total: total, paid: paid, method: method, order: orderRef, contract: contractRef };
+    doc = { id: uid('d'), code: genDocCode(mode), type: mode, date: date, partner: partner, partnerId: partnerObj ? partnerObj.id : null, note: note, lines: lines, total: total, paid: paid, method: method, bankAccountId: bankAccountId, order: orderRef, contract: contractRef };
     db.docs.push(doc);
   }
   let tx = existing ? (existing.cashId ? db.cash.find(c => c.id === existing.cashId) : null) : null;
@@ -9188,7 +9297,7 @@ function saveDoc() {
     if (!tx) {
       tx = {
         id: uid('c'), code: doc.code, date: date, type: txType, category: txCategory,
-        partner: partner, partnerId: txPartnerId, employeeId: null, method: method, amount: total,
+        partner: partner, partnerId: txPartnerId, employeeId: null, method: method, bankAccountId: bankAccountId, amount: total,
         note: 'Phiếu ' + doc.code, ref: doc.code
       };
       db.cash.push(tx);
@@ -9200,6 +9309,7 @@ function saveDoc() {
       tx.partnerId = txPartnerId;
       tx.employeeId = null;
       tx.method = method;
+      tx.bankAccountId = bankAccountId;
       tx.amount = total;
       tx.note = 'Phiếu ' + doc.code;
       tx.ref = doc.code;
@@ -9357,7 +9467,7 @@ function saveCash() {
         categoryId: expLines[0].categoryId || null, lines: expLines,
         partner: partner, partnerId: linkedPartner ? linkedPartner.id : null,
         employeeId: !linkedPartner && linkedEmployee ? linkedEmployee.id : null,
-        amount: expAmount, method: method, paid: true,
+        amount: expAmount, method: method, bankAccountId: bankAccountId, paid: true,
         note: note || category, cashId: tx.id, costKind: mainKind,
         productionOverhead: mainKind === 'labor' || mainKind === 'overhead'
       });
@@ -9448,7 +9558,9 @@ function openExpenseModal(id) {
   refreshExpensePartnerSelect(payeeValue, exp && !partnerRec && !empRec ? (exp.partner || '') : '');
   const usageRec = exp && exp.advanceId ? ((db.advances || []).find(a => a.id === exp.advanceId) || (db.advances || []).find(a => a.expenseId === exp.id)) : null;
   const advEmployeeId = usageRec ? (usageRec.employeeId || (findEmployeeByName(usageRec.employee) ? findEmployeeByName(usageRec.employee).id : '')) : (exp && exp.advanceEmployeeId ? exp.advanceEmployeeId : '');
-  $('#exMethod').value = exp && exp.advanceId ? 'advance' : (exp ? (exp.method || 'bank') : 'bank');
+  const expPayValue = exp && exp.advanceId ? 'advance' : (exp ? payMethodValue(exp) : payMethodValue({ method: 'bank' }));
+  $('#exMethod').innerHTML = payMethodOptions(expPayValue, true);
+  $('#exMethod').value = expPayValue;
   $('#exPaid').checked = exp ? (exp.advanceId ? true : !!exp.paid) : true;
   refreshExpenseAdvanceSelect(advEmployeeId);
   syncExpensePaymentSource();
@@ -9480,7 +9592,9 @@ function saveExpense() {
   if (payeeVal.indexOf('p:') === 0) partnerObj = getPartner(payeeVal.slice(2));
   else if (payeeVal.indexOf('e:') === 0) empObj = getEmployee(payeeVal.slice(2));
   const partner = partnerObj ? partnerObj.name : (empObj ? empObj.name : (payeeVal === '__custom__' && partnerEl.selectedOptions[0] ? partnerEl.selectedOptions[0].textContent.replace(/^⚠\s*/, '').replace(/\s*\(chưa liên kết\)$/, '').trim() : ''));
-  const method = $('#exMethod').value;
+  const expPay = parsePayMethod($('#exMethod').value);
+  const method = expPay.method;
+  const bankAccountId = method === 'bank' ? expPay.bankAccountId : null;
   const fromAdvance = method === 'advance';
   const advanceEmp = fromAdvance ? getEmployee($('#exAdvanceEmployee') ? $('#exAdvanceEmployee').value : '') : null;
   const paid = fromAdvance ? true : $('#exPaid').checked;
@@ -9522,6 +9636,7 @@ function saveExpense() {
     existing.productionOverhead = overhead;
     existing.costKind = costKind;
     existing.note = note || category;
+    existing.bankAccountId = bankAccountId;
     if (fromAdvance) {
       existing.paid = true;
       existing.cashId = null;
@@ -9534,7 +9649,7 @@ function saveExpense() {
         if (!tx) {
           tx = {
             id: uid('c'), code: existing.code, date: date, type: 'out', category: category, lines: lines.map(l => ({ category: l.category, categoryId: l.categoryId, amount: l.amount })),
-            partner: partner || 'Nhà cung cấp dịch vụ', partnerId: linkedPartner ? linkedPartner.id : null, employeeId: linkedEmployee ? linkedEmployee.id : null, method: method, amount: amount,
+            partner: partner || 'Nhà cung cấp dịch vụ', partnerId: linkedPartner ? linkedPartner.id : null, employeeId: linkedEmployee ? linkedEmployee.id : null, method: method, bankAccountId: bankAccountId, amount: amount,
             note: 'Chi phí ' + existing.code, ref: existing.code, expenseId: existing.id
           };
           db.cash.push(tx);
@@ -9546,6 +9661,7 @@ function saveExpense() {
           tx.partnerId = linkedPartner ? linkedPartner.id : null;
           tx.employeeId = linkedEmployee ? linkedEmployee.id : null;
           tx.method = method;
+          tx.bankAccountId = bankAccountId;
           tx.amount = amount;
           tx.note = 'Chi phí ' + existing.code;
           tx.expenseId = existing.id;
@@ -9566,13 +9682,13 @@ function saveExpense() {
     return;
   }
   const code = nextExpenseCode();
-  const exp = { id: uid('e'), code: code, date: date, category: category, categoryId: categoryId, lines: lines, partner: partner, partnerId: linkedPartner ? linkedPartner.id : null, employeeId: linkedEmployee ? linkedEmployee.id : null, amount: amount, method: fromAdvance ? 'advance' : method, paid: paid, productionOverhead: overhead, costKind: costKind, note: note || category, cashId: null };
+  const exp = { id: uid('e'), code: code, date: date, category: category, categoryId: categoryId, lines: lines, partner: partner, partnerId: linkedPartner ? linkedPartner.id : null, employeeId: linkedEmployee ? linkedEmployee.id : null, amount: amount, method: fromAdvance ? 'advance' : method, bankAccountId: bankAccountId, paid: paid, productionOverhead: overhead, costKind: costKind, note: note || category, cashId: null };
   if (fromAdvance) {
     upsertExpenseAdvanceUsage(exp, advanceEmp, amount, date, note || category);
   } else if (paid) {
     const tx = {
       id: uid('c'), code: code, date: date, type: 'out', category: category, lines: lines.map(l => ({ category: l.category, categoryId: l.categoryId, amount: l.amount })),
-      partner: partner || 'Nhà cung cấp dịch vụ', partnerId: linkedPartner ? linkedPartner.id : null, employeeId: linkedEmployee ? linkedEmployee.id : null, method: method, amount: amount,
+      partner: partner || 'Nhà cung cấp dịch vụ', partnerId: linkedPartner ? linkedPartner.id : null, employeeId: linkedEmployee ? linkedEmployee.id : null, method: method, bankAccountId: bankAccountId, amount: amount,
       note: 'Chi phí ' + code, ref: code, expenseId: exp.id
     };
     db.cash.push(tx);
@@ -9593,15 +9709,18 @@ function payExpense(id) {
   if (!exp || exp.paid) return;
   if (!ensureUnlocked(exp.date, 'thanh toán chi phí')) return;
   if (!confirm('Ghi nhận thanh toán cho chi phí ' + exp.code + ' (' + money(exp.amount) + ')?')) return;
+  const expPay = parsePayMethod(payMethodValue(exp));
   const tx = {
     id: uid('c'), code: exp.code, date: todayISO(), type: 'out', category: exp.category,
     lines: expenseLines(exp).map(l => ({ category: l.category, categoryId: l.categoryId || null, amount: Number(l.amount) || 0 })),
     partner: exp.partner || 'Nhà cung cấp dịch vụ', partnerId: exp.partnerId || null,
-    employeeId: exp.employeeId || null, method: exp.method || 'cash',
+    employeeId: exp.employeeId || null, method: expPay.method, bankAccountId: expPay.bankAccountId,
     amount: Number(exp.amount) || 0, note: 'Chi phí ' + exp.code, ref: exp.code, expenseId: exp.id
   };
   db.cash.push(tx);
   exp.paid = true;
+  exp.method = expPay.method;
+  exp.bankAccountId = expPay.bankAccountId;
   exp.cashId = tx.id;
   save();
   renderAll();
@@ -10377,6 +10496,32 @@ function handleClick(e) {
   if (gotoGroup) { openProductionGroup(gotoGroup.dataset.gotoGroup, gotoGroup.dataset.groupValue); return; }
   const cashJump = e.target.closest('[data-cash-jump]');
   if (cashJump) { jumpToCash(cashJump.dataset.cashJump === 'bankbook' ? 'bank' : 'cash', cashJump.dataset.cashCode); return; }
+  const debtReport = e.target.closest('[data-debt-report]');
+  if (debtReport) {
+    state.reportKind = debtReport.dataset.debtReport;
+    if (state.tab !== 'reports') switchTab('reports');
+    else renderReports();
+    window.scrollTo(0, 0);
+    return;
+  }
+  const openBankbook = e.target.closest('[data-open-bankbook]');
+  if (openBankbook) {
+    state.bankbookAccount = openBankbook.dataset.openBankbook;
+    switchTab('bankbook');
+    return;
+  }
+  const reportBankAcct = e.target.closest('[data-report-bank-account]');
+  if (reportBankAcct) {
+    state.reportBankAccount = reportBankAcct.dataset.reportBankAccount;
+    renderReports();
+    return;
+  }
+  const bookBankAcct = e.target.closest('[data-book-bank-account]');
+  if (bookBankAcct) {
+    state.bankbookAccount = bookBankAcct.dataset.bookBankAccount;
+    renderAccountBook('bank');
+    return;
+  }
   const cashDetail = e.target.closest('[data-cash-detail]');
   if (cashDetail) { openCashEntryByCode(cashDetail.dataset.cashDetail); return; }
   const cashVoucher = e.target.closest('[data-cash-voucher]');
@@ -10417,18 +10562,19 @@ function handleClick(e) {
   if (mm) { state.materialMode = mm.dataset.matmodeBtn; renderMaterials(); return; }
   const goto = e.target.closest('[data-goto-doc]');
   if (goto) {
-    const doc = db.docs.find(d => d.code === goto.dataset.gotoDoc);
-    if (doc) {
-      state.productSheet = doc.type === 'import' ? 'import' : 'export';
-      switchTab('products');
-    }
-    else if (String(goto.dataset.gotoDoc).indexOf('PNVL') === 0) { state.materialSheet = 'receipts'; switchTab('materials'); }
-    else if (String(goto.dataset.gotoDoc).indexOf('CP') === 0) {
-      const exp = (db.expenses || []).find(e => e.code === goto.dataset.gotoDoc);
+    const code = goto.dataset.gotoDoc;
+    if (focusDocByCode(code)) return;
+    if (focusReceiptByCode(code)) return;
+    if (String(code).indexOf('CP') === 0) {
+      const exp = (db.expenses || []).find(e => e.code === code);
+      state.expenseSheet = 'accounting';
       switchTab('expenses');
       if (exp) openExpenseModal(exp.id);
+      return;
     }
-    else if (String(goto.dataset.gotoDoc).indexOf('LSX') === 0) focusProduction(goto.dataset.gotoDoc);
+    if (String(code).indexOf('LSX') === 0) { focusProduction(code); return; }
+    const adv = (db.advances || []).find(a => a.code === code);
+    if (adv) { switchTab('advances'); highlightListRow('#advanceTableWrap', code); return; }
     return;
   }
   const row = e.target.closest('.doc-row');
