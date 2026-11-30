@@ -396,6 +396,16 @@ input.open-input[type=number]{width:110px;height:26px;padding:0 6px;font-size:12
 .help-step{border:1px solid var(--line);border-radius:4px;padding:10px 12px;background:#fbfcfd}
 .help-step strong{display:block;font-size:12.5px;color:var(--blue);margin-bottom:2px}
 .help-step span{display:block;font-size:12px;color:#5f6c76;line-height:1.45}
+.help-pay-block{margin-top:12px;padding:12px 14px;border:1px solid #d9eee7;border-radius:14px;background:#f7fcfa}
+.help-pay-block h4{margin-top:0}
+.help-pay-demo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:8px 0 10px;padding:9px 12px;background:#fff;border:1px solid #e7dccd;border-radius:10px;pointer-events:none;user-select:none}
+.help-pay-demo .check{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:bold;color:var(--ink-2)}
+.help-pay-demo .check input{width:15px;height:15px;accent-color:var(--tea)}
+.help-pay-demo .pay-method{display:inline-flex;align-items:center;gap:6px}
+.help-pay-demo .pay-method select{height:28px;width:auto;min-width:178px;border:1px solid #ccc;border-radius:6px;background:#fff;padding:0 6px;font-size:12px;font-family:inherit;color:var(--text)}
+.help-pay-list{margin:0;padding-left:18px;color:#4d6660;font-size:12px;line-height:1.55}
+.help-pay-list li{margin-bottom:5px}
+.help-pay-list strong{color:var(--ink)}
 @media(max-width:600px){.help-steps{grid-template-columns:1fr}.help-fab{right:12px;bottom:12px;width:44px;height:44px;font-size:21px}.toast{bottom:70px}}
 @media print{
   body{background:#fff}
@@ -2249,15 +2259,38 @@ input.open-input[type=number]{border-radius:10px;height:28px}
       <button class="modal-close" data-action="close-modal" data-target="#helpModal">×</button>
     </div>
     <div class="modal-body help-guide">
-      <div class="hint-bar"><strong>Chưa quen phần mềm?</strong> Chỉ cần làm theo 7 nhóm việc dưới đây. Mỗi màn hình đều có nút <strong>+ Thêm...</strong> để bắt đầu.</div>
+      <div class="hint-bar"><strong>Chưa quen phần mềm?</strong> Chỉ cần làm theo 9 nhóm việc dưới đây. Mỗi màn hình đều có nút <strong>+ Thêm...</strong> để bắt đầu.</div>
       <div class="help-steps">
         <div class="help-step"><strong>1. Nhập số dư đầu kỳ</strong><span>Vào <a class="link-blue" data-action="open-data-from-help">Dữ liệu &amp; cài đặt</a> → khai báo tiền mặt, ngân hàng, công nợ và tồn kho trước khi nhập chứng từ.</span></div>
-        <div class="help-step"><strong>2. Bán hàng</strong><span>Hàng hóa → Xuất hàng → “+ Tạo phiếu xuất”. Chọn khách hàng, thêm dòng hàng, chọn thanh toán rồi Lưu.</span></div>
-        <div class="help-step"><strong>3. Nhập hàng &amp; kho</strong><span>Hàng hóa → Nhập hàng → “+ Tạo phiếu nhập”. Phiếu mua sửa được; phiếu NKTP tự động từ sản xuất thì sửa tại Lệnh sản xuất.</span></div>
-        <div class="help-step"><strong>4. Ghi nhận chi phí</strong><span>Thu &amp; Chi → Hạch toán chi phí → “+ Ghi nhận chi phí”. Mỗi dòng là một khoản chi; chọn nguồn tiền mặt/ngân hàng/tạm ứng.</span></div>
-        <div class="help-step"><strong>5. Tạm ứng nhân viên</strong><span>Thu &amp; Chi → Tạm ứng – hoàn ứng → “+ Tạo tạm ứng / hoàn ứng”. Chi tiêu từ tạm ứng được trừ tự động khi ghi chi phí.</span></div>
-        <div class="help-step"><strong>6. Sản xuất &amp; giá thành</strong><span>Định mức → Lệnh sản xuất → Giá thành. Ở trang Giá thành, làm theo thứ tự 1 → 2 → 3.</span></div>
-        <div class="help-step"><strong>7. Báo cáo</strong><span>Báo cáo → chọn báo cáo cần xem. Các mã màu xanh có thể bấm để mở chứng từ chi tiết.</span></div>
+        <div class="help-step"><strong>2. Bán hàng</strong><span>Hàng hóa → Xuất hàng → “+ Tạo phiếu xuất”. Chọn khách hàng, thêm dòng hàng. Thu tiền ngay thì tích “Đã thanh toán” và chọn tiền mặt/ngân hàng; thu sau thì bỏ tích để ghi công nợ.</span></div>
+        <div class="help-step"><strong>3. Nhập hàng &amp; kho</strong><span>Hàng hóa → Nhập hàng → “+ Tạo phiếu nhập”. Trả tiền ngay thì tích “Đã thanh toán” và chọn phương thức; mua chịu thì bỏ tích để vào công nợ. Phiếu NKTP sửa tại Lệnh sản xuất.</span></div>
+        <div class="help-step"><strong>4. Thanh toán ngay</strong><span>Ngay trên phiếu bán/nhập, tích “Đã thanh toán” rồi chọn “Hình thức / tài khoản” (Tiền mặt TK 1111 hoặc Ngân hàng TK 1121). Khi lưu, hệ thống tự tạo phiếu thu/chi cùng mã chứng từ và cập nhật quỹ.</span></div>
+        <div class="help-step"><strong>5. Chưa thanh toán &amp; công nợ</strong><span>Nếu chưa thu/trả, bỏ tích “Đã thanh toán”: phiếu ghi nhận Chưa thanh toán và giá trị được cộng vào công nợ phải thu/phải trả. Thu/trả sau thì mở lại phiếu, tích “Đã thanh toán”, chọn hình thức/tài khoản rồi Lưu.</span></div>
+        <div class="help-step"><strong>6. Ghi nhận chi phí</strong><span>Thu &amp; Chi → Hạch toán chi phí → “+ Ghi nhận chi phí”. Mỗi dòng là một khoản chi; chọn nguồn tiền mặt/ngân hàng/tạm ứng.</span></div>
+        <div class="help-step"><strong>7. Tạm ứng nhân viên</strong><span>Thu &amp; Chi → Tạm ứng – hoàn ứng → “+ Tạo tạm ứng / hoàn ứng”. Chi tiêu từ tạm ứng được trừ tự động khi ghi chi phí.</span></div>
+        <div class="help-step"><strong>8. Sản xuất &amp; giá thành</strong><span>Định mức → Lệnh sản xuất → Giá thành. Ở trang Giá thành, làm theo thứ tự 1 → 2 → 3.</span></div>
+        <div class="help-step"><strong>9. Báo cáo</strong><span>Báo cáo → chọn báo cáo cần xem. Các mã màu xanh có thể bấm để mở chứng từ chi tiết.</span></div>
+      </div>
+      <div class="help-pay-block">
+        <h4>Thanh toán ngay trên phiếu bán / nhập</h4>
+        <div class="help-pay-demo" aria-hidden="true">
+          <label class="check"><input type="checkbox" checked tabindex="-1"> Đã thanh toán</label>
+          <span class="pay-method">
+            <span class="muted small">Hình thức / tài khoản</span>
+            <select tabindex="-1">
+              <option>Tiền mặt (TK 1111)</option>
+              <option>Ngân hàng (TK 1121)</option>
+            </select>
+          </span>
+          <span class="muted small">Bỏ chọn nếu phiếu chưa thanh toán và chưa ghi nhận dòng tiền.</span>
+        </div>
+        <ul class="help-pay-list">
+          <li><strong>Tích “Đã thanh toán”</strong> khi khách đã trả tiền ngay (phiếu bán) hoặc đã trả tiền cho nhà cung cấp ngay (phiếu nhập).</li>
+          <li><strong>Chọn “Hình thức / tài khoản”</strong>: Tiền mặt (TK 1111) nếu thu/chi tại quỹ tiền mặt; Ngân hàng (TK 1121) nếu thu/chi qua tài khoản ngân hàng. Ô này chỉ chọn được khi “Đã thanh toán” đang được tích.</li>
+          <li><strong>Khi bấm Lưu</strong> với “Đã thanh toán”: phần mềm tự tạo phiếu thu (bán hàng) hoặc phiếu chi (nhập hàng) cùng mã chứng từ, cập nhật số dư quỹ và hiển thị phiếu ở trạng thái Đã thanh toán.</li>
+          <li><strong>Bỏ tích “Đã thanh toán”</strong> khi chưa thu/trả: không tạo phiếu thu/chi; phiếu hiển thị Chưa thanh toán và giá trị được cộng vào công nợ phải thu (bán hàng) hoặc phải trả (nhập hàng) tại Báo cáo → Công nợ.</li>
+          <li><strong>Thu/trả sau</strong>: mở lại phiếu, tích “Đã thanh toán”, chọn hình thức/tài khoản rồi Lưu để ghi nhận phiếu thu/chi và giảm công nợ.</li>
+        </ul>
       </div>
       <h4>Mẹo dùng nhanh</h4>
       <ul>
