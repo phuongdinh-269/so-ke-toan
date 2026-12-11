@@ -2,6 +2,10 @@
 
 Cách này dùng một file dữ liệu JSON đặt trong Google Drive. Máy nào mở cùng thư mục/file đó sẽ tự nhận dữ liệu mới. Không cần Supabase, không cần đăng ký tài khoản nào.
 
+> **Trước khi dùng thật:** kết nối thư mục trước, bấm **Xóa toàn bộ** để bỏ dữ liệu mẫu, rồi mới khai báo số dư đầu kỳ. Nếu nhập liệu trước khi kết nối, dữ liệu chỉ nằm trên trình duyệt của máy đó và có thể mất khi xóa lịch sử trình duyệt.
+>
+> Nếu chọn Supabase thay vì Google Drive, xem `HUONG-DAN-DUNG-THAT.md`.
+
 ## Chuẩn bị
 
 - Cài **Google Drive cho máy tính** (Google Drive for desktop) và đăng nhập tài khoản của công ty.
@@ -51,6 +55,24 @@ Dùng khi trình duyệt không hỗ trợ chọn thư mục.
 - Nếu đổi máy/đổi trình duyệt, chỉ cần chọn lại đúng thư mục hoặc file đó.
 - Vẫn nên bấm **Tải bản sao lưu** định kỳ để dự phòng.
 - File nằm trong Google Drive nên dữ liệu chỉ chia sẻ cho những ai có quyền truy cập thư mục đó.
+
+## Checklist trước khi dùng thật
+
+- [ ] Cài **Google Drive cho máy tính**, đăng nhập đúng tài khoản công ty.
+- [ ] Tạo thư mục `So Ke Toan` trong Google Drive.
+- [ ] Máy đầu tiên: mở web → **Dữ liệu & cài đặt** → **Chọn thư mục Google Drive** → chọn đúng thư mục.
+- [ ] Kiểm tra góc phải header hiện trạng thái đã kết nối (hoặc tên file `so-ke-toan-data.json`).
+- [ ] Bấm **Xóa toàn bộ** để bỏ dữ liệu mẫu (chỉ làm một lần, trước khi nhập liệu thật).
+- [ ] Khai báo danh mục (đối tác, nhân viên, hàng hóa, nguyên vật liệu) và số dư đầu kỳ.
+- [ ] Mở thử trên máy thứ hai, chọn cùng thư mục và kiểm tra dữ liệu đã đồng bộ.
+- [ ] Đặt lịch tải **bản sao lưu JSON** định kỳ (cuối ngày hoặc cuối tuần).
+- [ ] Phân công người nhập liệu; mỗi lúc chỉ một máy sửa dữ liệu.
+
+## Dung lượng và bảo mật
+
+- Google Drive miễn phí cho **15GB**, dùng chung với Gmail và Google Photos. Dữ liệu sổ kế toán chỉ là một file JSON vài KB đến vài MB nên không đáng kể.
+- File JSON **không được mã hóa**. Chỉ chia sẻ thư mục cho người có trách nhiệm; không để file trong thư mục công khai.
+- App chưa hỗ trợ đính kèm ảnh/hóa đơn vào sổ. Nếu cần lưu chứng từ scan, hãy để file trong một thư mục Google Drive riêng.
 
 ## Khi nào nên dùng Supabase?
 

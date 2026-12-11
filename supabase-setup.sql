@@ -16,6 +16,9 @@ insert into public.ledgers (id, data, version)
 values (1, '{}'::jsonb, 0)
 on conflict (id) do nothing;
 
+-- Cấp quyền cho role authenticated (RLS vẫn quyết định dòng nào được thao tác)
+grant select, insert, update on public.ledgers to authenticated;
+
 -- Bật Row Level Security
 alter table public.ledgers enable row level security;
 
@@ -42,4 +45,5 @@ begin
   alter publication supabase_realtime add table public.ledgers;
 exception
   when duplicate_object then null;
+  when undefined_object then null;
 end $$;

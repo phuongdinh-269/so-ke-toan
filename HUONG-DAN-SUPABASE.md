@@ -1,5 +1,6 @@
 # Hướng dẫn đưa Sổ Kế Toán vào dùng thực tế (Supabase)
 
+> Bản đầy đủ hơn (checklist, xử lý lỗi, vận hành): xem `HUONG-DAN-DUNG-THAT.md`.
 > Chưa muốn tạo tài khoản Supabase? Xem `HUONG-DAN-DONG-BO-FILE.md` để đồng bộ qua Google Drive mà không cần đăng ký.
 
 ## 1. Tạo project Supabase (miễn phí)
@@ -25,12 +26,14 @@ Mở `so-ke-toan-demo.html`, tìm đầu thẻ `<script>` (khoảng dòng 2366):
 
 ```js
 const SUPABASE_URL = '';       // Project Settings → API → Project URL
-const SUPABASE_ANON_KEY = '';  // Project Settings → API → anon public key
+const SUPABASE_ANON_KEY = '';  // Project Settings → API → anon public / publishable key
 ```
 
-Điền 2 giá trị lấy từ **Project Settings → API**. Để trống cả 2 = chạy chế độ demo cục bộ như cũ.
+Điền 2 giá trị lấy từ **Project Settings → API**. Chỉ dùng khóa **anon public** hoặc **publishable**; tuyệt đối không dán **service_role/secret**. Để trống cả 2 = chạy chế độ demo cục bộ như cũ.
 
 ## 5. Deploy
+
+Nếu repo đã nối Vercel, Vercel sẽ tự deploy sau khi push:
 
 ```powershell
 git add so-ke-toan-demo.html supabase-setup.sql
@@ -38,7 +41,7 @@ git commit -m "Add Supabase auth and cloud sync"
 git push
 ```
 
-Vercel tự deploy lại. (Hoặc kéo thả file vào Vercel nếu chưa nối git.)
+Nếu chưa nối, tạo project mới trên Vercel và import repo (hoặc kéo thả cả thư mục). Lưu ý: `so-ke-toan.vercel.app` hiện đang chạy một bản khác (TT133) — không ghi đè nếu đó là app đang dùng.
 
 Nên gắn domain riêng trong Vercel → Settings → Domains để dùng lâu dài.
 
@@ -50,8 +53,14 @@ Nên gắn domain riêng trong Vercel → Settings → Domains để dùng lâu 
 - Nếu 2 người sửa cùng lúc: hiện banner cho chọn **Tải dữ liệu mới** hoặc **Ghi đè**.
 - Vẫn nên bấm **Dữ liệu & cài đặt → Tải bản sao lưu** định kỳ.
 
+## Bảo mật
+
+- Mọi tài khoản đã đăng nhập đều có toàn quyền đọc/ghi/xóa chung một sổ; chưa có phân vai trò và chưa có nhật ký thao tác. Chỉ cấp tài khoản cho người tin cậy.
+- Khi nhân viên nghỉ việc, xóa hoặc vô hiệu hóa tài khoản trong **Authentication → Users**.
+- Khóa anon/publishable là khóa công khai, được bảo vệ bởi RLS. Không bao giờ dán **service_role/secret** vào file HTML.
+
 ## Lưu ý free tier
 
-- 500MB database, 50.000 user hoạt động/tháng, 2 project — quá đủ cho nội bộ.
+- 500MB database, 50.000 user hoạt động/tháng, 2 project — quá đủ cho nội bộ (dữ liệu sổ chỉ vài KB đến vài MB).
 - Project **tự ngủ** sau 7 ngày không truy cập; mở lại web là tự bật (dữ liệu giữ nguyên).
 - Nên bật nhắc sao lưu: Supabase free không tự backup — tải file JSON định kỳ là đủ.

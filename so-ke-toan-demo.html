@@ -387,6 +387,15 @@ input.open-input[type=number]{width:110px;height:26px;padding:0 6px;font-size:12
 .hint-bar strong{color:var(--blue)}
 .hint-bar .hint-ic{width:16px;height:16px;flex:none;color:var(--blue);margin-top:1px}
 .hint-bar .hint-ic svg{width:16px;height:16px}
+.setup-notice{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;background:#fff8e8;border:1px solid #f0d9a6;border-left:4px solid #f0b45a;border-radius:4px;padding:12px 14px;margin-bottom:12px}
+.setup-notice[hidden]{display:none}
+.setup-notice-icon{width:28px;height:28px;border-radius:50%;background:#f0b45a;color:#fff;display:grid;place-items:center;font-weight:bold;font-size:16px;flex:none}
+.setup-notice-body{flex:1;min-width:220px}
+.setup-notice-body strong{display:block;font-size:13px;line-height:1.3;margin-bottom:3px}
+.setup-notice-body p{margin:0;font-size:12px;line-height:1.5;color:#6b5d52}
+.setup-notice-body code{background:#fff;border:1px solid #eadccf;border-radius:3px;padding:0 4px;font-size:11.5px}
+.setup-notice-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;align-self:center}
+@media(max-width:600px){.setup-notice-actions{width:100%}.setup-notice-actions .btn{flex:1}}
 .help-guide{font-size:12.5px;line-height:1.55}
 .help-guide h4{font-size:11.5px;color:var(--blue);text-transform:uppercase;letter-spacing:.45px;margin:14px 0 6px}
 .help-guide h4:first-child{margin-top:0}
@@ -794,6 +803,17 @@ input.open-input[type=number]{border-radius:10px;height:28px}
 <section class="view active" id="view-dashboard">
   <div class="page-title"><span>Tổng quan</span><span class="page-meta" id="dashDate"></span></div>
   <div class="content">
+    <div class="setup-notice" id="setupNotice" hidden>
+      <span class="setup-notice-icon">!</span>
+      <div class="setup-notice-body">
+        <strong>Chưa cấu hình nơi lưu dữ liệu thật</strong>
+        <p id="setupNoticeText">App đang lưu dữ liệu trên trình duyệt này. Để dùng nhiều máy/nhiều người, hãy cấu hình Supabase (khuyến nghị) hoặc chọn thư mục Google Drive. Xem file <code>HUONG-DAN-DUNG-THAT.md</code>.</p>
+      </div>
+      <div class="setup-notice-actions">
+        <button class="btn btn-primary" data-action="open-help">Xem hướng dẫn</button>
+        <button class="btn" data-action="file-sync-folder" id="setupFolderBtn">Dùng Google Drive</button>
+      </div>
+    </div>
     <div class="quickstart" id="quickStart"></div>
     <div class="stat-panels" id="dashStats"></div>
     <div class="dash-main">
@@ -1558,7 +1578,7 @@ input.open-input[type=number]{border-radius:10px;height:28px}
           <div class="btn-row">
             <button class="btn btn-primary" data-action="download-json">Tải bản sao lưu</button>
             <button class="btn" data-action="restore-json-btn">Phục hồi từ file</button>
-            <button class="btn" data-action="load-sample">Nạp dữ liệu mẫu</button>
+            <button class="btn" data-action="load-sample" title="Chỉ dùng để thử nghiệm; sẽ thay thế dữ liệu hiện tại">Nạp dữ liệu mẫu (thử)</button>
             <button class="btn btn-danger" data-action="wipe-data">Xóa toàn bộ</button>
           </div>
           <input type="file" id="restoreFile" accept=".json,application/json" hidden>
@@ -2323,9 +2343,10 @@ input.open-input[type=number]{border-radius:10px;height:28px}
       <button class="modal-close" data-action="close-modal" data-target="#helpModal">×</button>
     </div>
     <div class="modal-body help-guide">
+      <div class="hint-bar" style="background:#fff8e8;border-color:#f0d9a6"><strong>Trước khi dùng thật:</strong> cấu hình Supabase theo file <code>HUONG-DAN-DUNG-THAT.md</code> (khuyến nghị) hoặc kết nối thư mục Google Drive; sau đó vào <a class="link-blue" data-action="open-data-from-help">Dữ liệu &amp; cài đặt</a> → <strong>Xóa toàn bộ</strong> dữ liệu mẫu → khai báo số dư đầu kỳ. Chỉ nhập liệu sau khi đã kết nối.</div>
       <div class="hint-bar"><strong>Chưa quen phần mềm?</strong> Chỉ cần làm theo 9 nhóm việc dưới đây. Mỗi màn hình đều có nút <strong>+ Thêm...</strong> để bắt đầu.</div>
       <div class="help-steps">
-        <div class="help-step"><strong>1. Nhập số dư đầu kỳ</strong><span>Vào <a class="link-blue" data-action="open-data-from-help">Dữ liệu &amp; cài đặt</a> → khai báo tiền mặt, ngân hàng, công nợ và tồn kho trước khi nhập chứng từ.</span></div>
+        <div class="help-step"><strong>1. Nhập số dư đầu kỳ</strong><span>Sau khi đã cấu hình nơi lưu dữ liệu, vào <a class="link-blue" data-action="open-data-from-help">Dữ liệu &amp; cài đặt</a> → khai báo tiền mặt, ngân hàng, công nợ và tồn kho trước khi nhập chứng từ.</span></div>
         <div class="help-step"><strong>2. Bán hàng</strong><span>Hàng hóa → Xuất hàng → “+ Tạo phiếu xuất”. Chọn khách hàng, thêm dòng hàng. Thu tiền ngay thì tích “Đã thanh toán” và chọn tiền mặt/ngân hàng; thu sau thì bỏ tích để ghi công nợ.</span></div>
         <div class="help-step"><strong>3. Nhập hàng &amp; kho</strong><span>Hàng hóa → Nhập hàng → “+ Tạo phiếu nhập”. Trả tiền ngay thì tích “Đã thanh toán” và chọn phương thức; mua chịu thì bỏ tích để vào công nợ. Phiếu NKTP sửa tại Lệnh sản xuất.</span></div>
         <div class="help-step"><strong>4. Thanh toán ngay</strong><span>Ngay trên phiếu bán/nhập, tích “Đã thanh toán” rồi chọn “Hình thức / tài khoản” (Tiền mặt TK 1111 hoặc đúng tài khoản ngân hàng, VD: Vietcombank · 0071000123456). Khi lưu, hệ thống tự tạo phiếu thu/chi cùng mã chứng từ và cập nhật quỹ.</span></div>
@@ -2363,7 +2384,7 @@ input.open-input[type=number]{border-radius:10px;height:28px}
         <li>Các nút tròn ở góc trên bên phải để tạo nhanh phiếu bán, phiếu nhập và xem cảnh báo tồn kho.</li>
         <li>Bấm nút <strong>?</strong> ở góc dưới bên phải bất cứ lúc nào để mở lại hướng dẫn này.</li>
       </ul>
-      <div class="hint-bar"><strong>Mới bắt đầu?</strong> Vào <strong>Dữ liệu &amp; cài đặt</strong> để nạp dữ liệu mẫu, sau đó thao tác thử trên dữ liệu mẫu.</div>
+      <div class="hint-bar"><strong>Dùng thật:</strong> tải bản sao lưu JSON định kỳ (Dữ liệu &amp; cài đặt → Tải bản sao lưu). Tránh 2 người sửa cùng lúc; app sẽ báo xung đột nếu có.</div>
     </div>
     <div class="modal-foot">
       <button class="btn" data-action="open-data-from-help">Dữ liệu &amp; cài đặt</button>
@@ -2807,6 +2828,20 @@ function fileSyncHintText() {
   }
 }
 
+function renderSetupNotice() {
+  const el = $('#setupNotice');
+  if (!el) return;
+  const cloudMode = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
+  const connected = !!(fileSync && fileSync.handle);
+  el.hidden = cloudMode || connected;
+  const btn = $('#setupFolderBtn');
+  const supported = fileSyncFolderSupported();
+  if (btn) {
+    btn.disabled = !supported;
+    btn.textContent = supported ? 'Dùng Google Drive' : 'Google Drive không hỗ trợ trình duyệt này';
+  }
+}
+
 function renderFileSyncState() {
   const stateEl = $('#fileSyncState');
   const folderBtn = $('#fileSyncFolderBtn');
@@ -2836,6 +2871,7 @@ function renderFileSyncState() {
   if (pullBtn) pullBtn.hidden = !ready;
   if (discBtn) discBtn.hidden = !connected;
   fileSyncHintText();
+  renderSetupNotice();
 }
 
 function fileSyncShowAccount() {
@@ -5279,6 +5315,7 @@ function renderDashboard() {
   renderQuickStart();
   drawCashChart();
   drawTopProductsChart();
+  renderSetupNotice();
 }
 
 function chartData() {
@@ -11543,7 +11580,10 @@ function restoreJSON(e) {
 }
 
 function loadSample() {
-  if (!confirm('Nạp dữ liệu mẫu sẽ thay thế toàn bộ dữ liệu hiện tại' + (fileSync && fileSync.ready ? ' VÀ file đang đồng bộ' : '') + '. Tiếp tục?')) return;
+  const also = [];
+  if (cloud && cloud.ready) also.push('dữ liệu trên đám mây');
+  if (fileSync && fileSync.ready) also.push('file đang đồng bộ');
+  if (!confirm('Nạp dữ liệu mẫu sẽ thay thế toàn bộ dữ liệu hiện tại' + (also.length ? ' VÀ ' + also.join(' + ') : '') + '. Tiếp tục?')) return;
   db = sampleData();
   ensureCalcRuns();
   ensureOpeningData();
@@ -11563,7 +11603,10 @@ function loadSample() {
 }
 
 function wipeData() {
-  if (!confirm('Xóa toàn bộ dữ liệu' + (fileSync && fileSync.ready ? ' trên máy này VÀ trong file đồng bộ' : '') + '? Hành động này không thể hoàn tác.')) return;
+  const also = [];
+  if (cloud && cloud.ready) also.push('trên đám mây');
+  if (fileSync && fileSync.ready) also.push('trong file đồng bộ');
+  if (!confirm('Xóa toàn bộ dữ liệu' + (also.length ? ' trên máy này VÀ ' + also.join(' + ') : '') + '? Hành động này không thể hoàn tác.')) return;
   db = { openingCash: 0, openingBank: 0, openingReceivables: [], openingPayables: [], openingEmployees: [], openingWip: [], advances: [], openingOthers: { tools: 0, fixedAssets: 0, prepaid: 0, unearned: 0, wip: 0 }, closedThrough: '', closeHistory: [], partners: [], employees: [], products: [], materials: [], boms: [], productions: [], materialReceipts: [], expenses: [], expenseCategories: [], costAllocations: [], costMethods: {}, calcRuns: { materials: {}, costing: {}, cogs: {} }, docs: [], cash: [], bankAccounts: [] };
   ensureBankAccounts();
   save();
