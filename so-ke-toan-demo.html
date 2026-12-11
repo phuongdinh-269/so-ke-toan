@@ -733,6 +733,35 @@ input.open-input[type=number]{border-radius:10px;height:28px}
   .stat-item{padding:13px}
   #repBankAccountWrap{width:100%}
 }
+.account-bar{display:flex;align-items:center;gap:8px;padding:0 14px;border-left:1px solid #f2e1d5;font-size:12px}
+.account-chip{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid #eedfd3;border-radius:999px;padding:5px 10px;color:var(--ink)}
+.account-chip .sync-dot{width:9px;height:9px;border-radius:50%;background:#b9b2ac;flex:0 0 auto}
+.account-chip .sync-dot.saved{background:#2f9d8f}
+.account-chip .sync-dot.saving,.account-chip .sync-dot.pending{background:#e8a33d}
+.account-chip .sync-dot.error,.account-chip .sync-dot.conflict,.account-chip .sync-dot.remote{background:#d9534f}
+.account-chip .acc-email{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.account-chip button{border:0;background:none;color:#9b6a5c;cursor:pointer;font:inherit;padding:0 0 0 2px}
+.account-chip button:hover{color:#c0392b}
+#authOverlay{position:fixed;inset:0;z-index:400;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#fdf1e9,#f7e3d5 55%,#f0d3c2);padding:20px}
+#authOverlay[hidden]{display:none}
+.auth-card{width:100%;max-width:380px;background:#fffdfb;border:1px solid #f0ddd0;border-radius:20px;box-shadow:0 24px 60px rgba(140,80,50,.22);padding:28px 26px}
+.auth-card h2{margin:0 0 4px;font-size:20px;color:#3b2c26}
+.auth-card p{margin:0 0 18px;font-size:12.5px;color:#8a7568}
+.auth-card label{display:block;font-size:12px;font-weight:700;color:#5c4a41;margin:12px 0 5px}
+.auth-card input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #e3cfc1;border-radius:10px;font:inherit;font-size:13.5px;background:#fff}
+.auth-card input:focus{outline:2px solid #e2b99e;border-color:transparent}
+.auth-card .auth-btn{width:100%;margin-top:18px;padding:11px;border:0;border-radius:10px;background:#c96f4a;color:#fff;font:inherit;font-weight:700;font-size:13.5px;cursor:pointer}
+.auth-card .auth-btn:disabled{opacity:.6;cursor:wait}
+.auth-error{display:none;margin-top:12px;background:#fdecea;border:1px solid #f5c6c2;color:#b23b32;border-radius:9px;padding:9px 11px;font-size:12px}
+.auth-error.show{display:block}
+.auth-foot{margin-top:14px;font-size:11.5px;color:#a08c7f;text-align:center}
+#syncBanner{position:fixed;top:74px;right:18px;z-index:300;max-width:360px;background:#fff9ef;border:1px solid #ecd9b8;border-left:4px solid #e8a33d;border-radius:12px;box-shadow:0 14px 30px rgba(80,50,25,.2);padding:12px 14px;font-size:12.5px;color:#5b4a33}
+#syncBanner[hidden]{display:none}
+#syncBanner strong{display:block;margin-bottom:4px}
+#syncBanner .sync-actions{display:flex;gap:8px;margin-top:9px}
+#syncBanner .sync-actions button{flex:1;border:1px solid #e3cba0;background:#fff;border-radius:8px;padding:6px 8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:#6b5432}
+#syncBanner .sync-actions button.primary{background:#e8a33d;border-color:#e8a33d;color:#fff}
+@media(max-width:700px){.account-bar{padding:0 8px}.account-chip .acc-email{max-width:90px}}
 @media print{body{background:#fff}}
 </style>
 </head>
@@ -749,6 +778,13 @@ input.open-input[type=number]{border-radius:10px;height:28px}
   </div>
   <nav class="topnav" id="topnav"></nav>
   <div class="quickbar" id="quickbar"></div>
+  <div class="account-bar" id="accountBar" hidden>
+    <span class="account-chip" id="accountChip">
+      <span class="sync-dot" id="syncDot"></span>
+      <span class="acc-email" id="accountEmail"></span>
+      <button type="button" id="logoutBtn" title="Đăng xuất">⎋</button>
+    </span>
+  </div>
 </header>
 <section class="view active" id="view-dashboard">
   <div class="page-title"><span>Tổng quan</span><span class="page-meta" id="dashDate"></span></div>
@@ -1513,7 +1549,7 @@ input.open-input[type=number]{border-radius:10px;height:28px}
       <div class="panel">
         <div class="panel-head"><div class="panel-title">Sao lưu &amp; phục hồi</div></div>
         <div class="panel-body">
-          <p class="muted">Dữ liệu được lưu trong trình duyệt bằng localStorage. Hãy tải bản sao lưu định kỳ để tránh mất dữ liệu khi xóa lịch sử trình duyệt.</p>
+          <p class="muted" id="backupNote">Dữ liệu được lưu trong trình duyệt bằng localStorage. Hãy tải bản sao lưu định kỳ để tránh mất dữ liệu khi xóa lịch sử trình duyệt.</p>
           <div class="btn-row">
             <button class="btn btn-primary" data-action="download-json">Tải bản sao lưu</button>
             <button class="btn" data-action="restore-json-btn">Phục hồi từ file</button>
@@ -2305,7 +2341,37 @@ input.open-input[type=number]{border-radius:10px;height:28px}
     </div>
   </div>
 </div>
+<div id="authOverlay" hidden>
+  <form class="auth-card" id="authForm" autocomplete="on">
+    <h2>Sổ Kế Toán</h2>
+    <p>Đăng nhập bằng tài khoản công ty để dùng chung dữ liệu.</p>
+    <label for="authEmail">Email</label>
+    <input type="email" id="authEmail" required autocomplete="username" placeholder="ten@congty.vn">
+    <label for="authPassword">Mật khẩu</label>
+    <input type="password" id="authPassword" required autocomplete="current-password" placeholder="••••••••">
+    <button type="submit" class="auth-btn" id="authSubmit">Đăng nhập</button>
+    <div class="auth-error" id="authError"></div>
+    <div class="auth-foot">Tài khoản do quản trị viên tạo trong Supabase.</div>
+  </form>
+</div>
+<div id="syncBanner" hidden>
+  <strong id="syncBannerTitle">Dữ liệu vừa thay đổi trên máy khác</strong>
+  <span id="syncBannerText"></span>
+  <div class="sync-actions">
+    <button type="button" class="primary" id="syncLoadBtn">Tải dữ liệu mới</button>
+    <button type="button" id="syncOverwriteBtn">Ghi đè bằng dữ liệu máy này</button>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+// ====== CẤU HÌNH SUPABASE ======
+// Điền 2 giá trị lấy từ Supabase Dashboard > Project Settings > API.
+// Để trống cả 2 = chạy chế độ demo cục bộ (localStorage) như trước.
+const SUPABASE_URL = '';
+const SUPABASE_ANON_KEY = '';
+const CLOUD_TABLE = 'ledgers';
+const CLOUD_ROW_ID = 1;
+
 const KEY = 'so_ke_toan_v3';
 const nf = new Intl.NumberFormat('vi-VN');
 const $ = (s, r) => (r || document).querySelector(s);
@@ -2470,7 +2536,9 @@ function save() {
     const ids = db.bankAccounts.map(a => a.id);
     db.cash.forEach(c => { if (c.method === 'bank' && ids.indexOf(c.bankAccountId) === -1) c.bankAccountId = ids[0]; });
   }
-  try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {}
+  const json = JSON.stringify(db);
+  try { localStorage.setItem(KEY, json); } catch (e) {}
+  cloudScheduleSave(json);
 }
 
 function load() {
@@ -2570,6 +2638,350 @@ function load() {
     ensureDirectoryRecords();
     linkAllDirectoryRecords();
   }
+}
+
+let cloud = null;
+
+function cloudScheduleSave(json) {
+  if (!cloud || !cloud.ready || cloud.suppress) return;
+  cloud.dirty = true;
+  cloud.pendingJSON = json;
+  clearTimeout(cloud.timer);
+  cloud.timer = setTimeout(cloudFlush, 1200);
+  setSyncStatus('pending');
+}
+
+async function cloudFlush() {
+  if (!cloud || !cloud.ready || !cloud.dirty) return;
+  clearTimeout(cloud.timer);
+  cloud.timer = null;
+  const payload = cloud.pendingJSON || JSON.stringify(db);
+  const sentVersion = cloud.version;
+  cloud.pushing = true;
+  cloud.pushVersion = sentVersion + 1;
+  setSyncStatus('saving');
+  try {
+    const res = await cloud.client.from(CLOUD_TABLE)
+      .update({ data: JSON.parse(payload), version: sentVersion + 1, updated_at: new Date().toISOString() })
+      .eq('id', CLOUD_ROW_ID)
+      .eq('version', sentVersion)
+      .select('version')
+      .maybeSingle();
+    if (res.error) throw res.error;
+    if (!res.data) {
+      setSyncStatus('conflict');
+      cloudShowConflict();
+      return;
+    }
+    cloud.version = Number(res.data.version);
+    if (cloud.pendingJSON && cloud.pendingJSON !== payload) {
+      // Có thay đổi mới phát sinh trong lúc đang đẩy dữ liệu lên - đẩy tiếp.
+      cloud.dirty = true;
+      setSyncStatus('pending');
+      clearTimeout(cloud.timer);
+      cloud.timer = setTimeout(cloudFlush, 300);
+    } else {
+      cloud.dirty = false;
+      cloud.pendingJSON = null;
+      setSyncStatus('saved');
+    }
+  } catch (e) {
+    setSyncStatus('error');
+    clearTimeout(cloud.timer);
+    cloud.timer = setTimeout(cloudFlush, 5000);
+  } finally {
+    cloud.pushing = false;
+    cloud.pushVersion = null;
+  }
+}
+
+async function cloudPull(force) {
+  try {
+    const res = await cloud.client.from(CLOUD_TABLE).select('data, version').eq('id', CLOUD_ROW_ID).maybeSingle();
+    if (res.error || !res.data) return false;
+    if (!force && Number(res.data.version) <= cloud.version) return false;
+    cloud.version = Number(res.data.version);
+    cloud.dirty = false;
+    cloud.pendingJSON = null;
+    clearTimeout(cloud.timer);
+    cloud.timer = null;
+    hideSyncBanner();
+    try { localStorage.setItem(KEY, JSON.stringify(res.data.data || {})); } catch (e) {}
+    cloudApply();
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function cloudApply() {
+  cloud.suppress = true;
+  try { load(); } finally { cloud.suppress = false; }
+  renderAll();
+  setSyncStatus('saved');
+}
+
+function cloudOnRemote(payload) {
+  if (!cloud || !cloud.ready) return;
+  const v = payload && payload.new ? Number(payload.new.version) : null;
+  if (v != null && (v <= cloud.version || (cloud.pushing && v === cloud.pushVersion))) return;
+  if (document.querySelector('.modal.open')) return;
+  if (cloud.dirty || cloud.pushing || cloud.timer) {
+    setSyncStatus('remote');
+    cloudShowRemoteBanner();
+    return;
+  }
+  cloudPull(false);
+}
+
+async function cloudForcePush() {
+  if (!confirm('Ghi đè toàn bộ dữ liệu trên đám mây bằng dữ liệu đang mở trên máy này? Thay đổi chưa tải ở máy khác sẽ bị mất.')) return;
+  try {
+    const cur = await cloud.client.from(CLOUD_TABLE).select('version').eq('id', CLOUD_ROW_ID).maybeSingle();
+    const nextVersion = Math.max(Number(cur.data && cur.data.version) || 0, cloud.version) + 1;
+    cloud.pushing = true;
+    cloud.pushVersion = nextVersion;
+    const res = await cloud.client.from(CLOUD_TABLE)
+      .update({ data: JSON.parse(JSON.stringify(db)), version: nextVersion, updated_at: new Date().toISOString() })
+      .eq('id', CLOUD_ROW_ID)
+      .select('version')
+      .single();
+    if (res.error) throw res.error;
+    cloud.version = Number(res.data.version);
+    cloud.dirty = false;
+    cloud.pendingJSON = null;
+    clearTimeout(cloud.timer);
+    cloud.timer = null;
+    hideSyncBanner();
+    setSyncStatus('saved');
+    toast('Đã ghi đè dữ liệu lên đám mây');
+  } catch (e) {
+    toast('Không ghi đè được: ' + (e && e.message ? e.message : e), 'error');
+  } finally {
+    cloud.pushing = false;
+    cloud.pushVersion = null;
+  }
+}
+
+function cloudCheckVersion() {
+  if (!cloud || !cloud.ready || cloud.pushing || cloud.dirty || cloud.timer) return;
+  if (document.querySelector('.modal.open')) return;
+  cloud.client.from(CLOUD_TABLE).select('version').eq('id', CLOUD_ROW_ID).maybeSingle().then(res => {
+    if (res.data && Number(res.data.version) > cloud.version) cloudPull(false);
+  }).catch(() => {});
+}
+
+function cloudSubscribe() {
+  if (!cloud || cloud.channel) return;
+  try {
+    cloud.channel = cloud.client.channel('ledger-sync')
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: CLOUD_TABLE, filter: 'id=eq.' + CLOUD_ROW_ID }, payload => cloudOnRemote(payload))
+      .subscribe();
+  } catch (e) {}
+}
+
+function cloudStartPolling() {
+  if (!cloud || cloud.pollTimer) return;
+  cloud.pollTimer = setInterval(cloudCheckVersion, 60000);
+  window.addEventListener('focus', cloudCheckVersion);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (cloud.dirty || cloud.timer) cloudFlush();
+    } else {
+      cloudCheckVersion();
+    }
+  });
+  window.addEventListener('pagehide', () => { if (cloud.dirty || cloud.timer) cloudFlush(); });
+}
+
+function setSyncStatus(status) {
+  const dot = $('#syncDot');
+  if (!dot) return;
+  dot.className = 'sync-dot ' + status;
+  const chip = $('#accountChip');
+  if (chip) chip.title = ({
+    saved: 'Đã đồng bộ với đám mây',
+    saving: 'Đang lưu lên đám mây...',
+    pending: 'Chờ đồng bộ...',
+    error: 'Lỗi đồng bộ - sẽ tự thử lại',
+    conflict: 'Có xung đột dữ liệu, cần chọn cách xử lý',
+    remote: 'Có dữ liệu mới từ máy khác'
+  })[status] || '';
+}
+
+function hideSyncBanner() {
+  const b = $('#syncBanner');
+  if (b) b.hidden = true;
+}
+
+function cloudShowConflict() {
+  const t = $('#syncBannerTitle');
+  const s = $('#syncBannerText');
+  if (t) t.textContent = 'Dữ liệu trên đám mây đã thay đổi';
+  if (s) s.textContent = 'Máy khác vừa lưu thay đổi nên bản trên máy này chưa được gửi lên. Tải dữ liệu mới nhất hoặc ghi đè bằng dữ liệu đang mở.';
+  const b = $('#syncBanner');
+  if (b) b.hidden = false;
+}
+
+function cloudShowRemoteBanner() {
+  const t = $('#syncBannerTitle');
+  const s = $('#syncBannerText');
+  if (t) t.textContent = 'Có dữ liệu mới từ máy khác';
+  if (s) s.textContent = 'Bạn đang có thay đổi chưa lưu xong. Hãy lưu hoàn tất rồi tải dữ liệu mới, hoặc ghi đè bằng dữ liệu máy này.';
+  const b = $('#syncBanner');
+  if (b) b.hidden = false;
+}
+
+function showAuth(show) {
+  const ov = $('#authOverlay');
+  if (ov) ov.hidden = !show;
+}
+
+function authError(msg) {
+  const el = $('#authError');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.classList.toggle('show', !!msg);
+}
+
+function cloudShowAccount() {
+  const bar = $('#accountBar');
+  const email = $('#accountEmail');
+  if (bar) bar.hidden = false;
+  if (email) email.textContent = (cloud.user && cloud.user.email) || '';
+  const note = $('#backupNote');
+  if (note) note.textContent = 'Dữ liệu được đồng bộ tự động lên đám mây (Supabase) và lưu tạm trong trình duyệt. Vẫn nên tải bản sao lưu định kỳ để dự phòng.';
+  setSyncStatus('saved');
+}
+
+function bindAuthUI() {
+  const form = $('#authForm');
+  if (form) {
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (!cloud) { authError('Chưa kết nối được Supabase. Kiểm tra cấu hình trong file HTML.'); return; }
+      const btn = $('#authSubmit');
+      authError('');
+      btn.disabled = true;
+      btn.textContent = 'Đang đăng nhập...';
+      try {
+        const res = await cloud.client.auth.signInWithPassword({
+          email: $('#authEmail').value.trim(),
+          password: $('#authPassword').value
+        });
+        if (res.error) {
+          const m = /invalid login credentials/i.test(res.error.message)
+            ? 'Sai email hoặc mật khẩu.'
+            : /email not confirmed/i.test(res.error.message)
+              ? 'Tài khoản chưa được xác nhận. Liên hệ quản trị viên.'
+              : res.error.message;
+          authError(m);
+          return;
+        }
+        cloud.user = res.data.user;
+        showAuth(false);
+        await cloudStart();
+      } catch (err) {
+        authError('Không kết nối được máy chủ: ' + (err && err.message ? err.message : err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Đăng nhập';
+      }
+    });
+  }
+  const logout = $('#logoutBtn');
+  if (logout) {
+    logout.addEventListener('click', async () => {
+      if (!confirm('Đăng xuất khỏi sổ kế toán?')) return;
+      if (cloud && cloud.dirty) await cloudFlush();
+      try { await cloud.client.auth.signOut(); } catch (e) {}
+      location.reload();
+    });
+  }
+  const loadBtn = $('#syncLoadBtn');
+  if (loadBtn) {
+    loadBtn.addEventListener('click', async () => {
+      if (cloud && (cloud.dirty || cloud.timer) && !confirm('Thay đổi chưa lưu trên máy này sẽ bị bỏ qua. Tải dữ liệu mới nhất?')) return;
+      hideSyncBanner();
+      if (await cloudPull(true)) toast('Đã tải dữ liệu mới nhất');
+    });
+  }
+  const overwriteBtn = $('#syncOverwriteBtn');
+  if (overwriteBtn) overwriteBtn.addEventListener('click', cloudForcePush);
+}
+
+async function cloudStart() {
+  if (cloud.ready) return;
+  try {
+    const res = await cloud.client.from(CLOUD_TABLE).select('data, version').eq('id', CLOUD_ROW_ID).maybeSingle();
+    if (res.error) throw res.error;
+    let row = res.data;
+    if (!row) {
+      const ins = await cloud.client.from(CLOUD_TABLE)
+        .insert({ id: CLOUD_ROW_ID, data: {}, version: 0 })
+        .select('data, version')
+        .maybeSingle();
+      if (ins.error) throw ins.error;
+      row = ins.data || { data: {}, version: 0 };
+    }
+    const hasData = row.data && typeof row.data === 'object' && Object.keys(row.data).length > 0;
+    cloud.version = Number(row.version) || 0;
+    cloud.ready = true;
+    cloud.suppress = true;
+    if (hasData) {
+      try { localStorage.setItem(KEY, JSON.stringify(row.data)); } catch (e) {}
+      try { init(); } finally { cloud.suppress = false; }
+    } else {
+      try { init(); } finally { cloud.suppress = false; }
+      cloud.dirty = true;
+      cloud.pendingJSON = JSON.stringify(db);
+      await cloudFlush();
+    }
+    cloudShowAccount();
+    cloudSubscribe();
+    cloudStartPolling();
+  } catch (e) {
+    cloud.ready = false;
+    showAuth(true);
+    authError('Không tải được dữ liệu: ' + (e && e.message ? e.message : e));
+  }
+}
+
+async function bootApp() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) { init(); return; }
+  bindAuthUI();
+  if (!(window.supabase && window.supabase.createClient)) {
+    showAuth(true);
+    authError('Không tải được thư viện Supabase. Kiểm tra kết nối mạng rồi tải lại trang.');
+    return;
+  }
+  cloud = {
+    client: window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY),
+    version: 0,
+    ready: false,
+    dirty: false,
+    suppress: false,
+    timer: null,
+    pushing: false,
+    pushVersion: null,
+    channel: null,
+    pollTimer: null,
+    user: null
+  };
+  cloud.client.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_OUT' && cloud && cloud.user) location.reload();
+    if (session && session.user && cloud) cloud.user = session.user;
+  });
+  let session = null;
+  try {
+    const res = await cloud.client.auth.getSession();
+    session = res && res.data ? res.data.session : null;
+  } catch (e) {}
+  if (!session) { showAuth(true); return; }
+  cloud.user = session.user;
+  authError('');
+  showAuth(false);
+  await cloudStart();
 }
 
 function normalizePartner(x) {
@@ -10878,7 +11290,7 @@ function init() {
   }
 }
 
-init();
+bootApp();
 
 </script>
 </body>
