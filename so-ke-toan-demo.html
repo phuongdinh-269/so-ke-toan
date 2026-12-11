@@ -582,6 +582,11 @@ input.open-input[type=number]{border-radius:10px;height:28px}
 .tag-blue{background:#e2f4f1;color:#227a70}
 .tag-purple{background:#efe9fb;color:#7b62c4}
 .tag-gray{background:#f5eee8;color:#8f8177}
+.file-sync-guide{margin-top:10px;font-size:12px;color:#8c7d73}
+.file-sync-guide summary{cursor:pointer;font-weight:700;color:var(--tea-dark);outline:none}
+.file-sync-guide ol{margin:8px 0 0 18px;padding:0;line-height:1.65}
+.file-sync-guide li{margin-bottom:4px}
+.file-sync-guide code{background:#f6ebe3;border-radius:5px;padding:1px 5px;font-size:11.5px;color:#6c5f58}
 .cash-layout{grid-template-columns:238px minmax(0,1fr);gap:14px;padding:12px 22px 0}
 .cash-side{background:rgba(255,251,246,.94);border:1px solid #f2e2d6;border-radius:18px;top:76px;min-height:0;max-height:calc(100vh - 92px);box-shadow:0 12px 28px rgba(180,110,80,.08);padding:0 0 10px}
 .side-search{border-bottom:1px dashed #f2e3d7;padding:12px}
@@ -1562,13 +1567,25 @@ input.open-input[type=number]{border-radius:10px;height:28px}
               <strong style="font-size:13px">Đồng bộ qua Google Drive / thư mục chung</strong>
               <span id="fileSyncState" class="tag">Chưa kết nối</span>
             </div>
-            <p class="muted small" style="margin:6px 0 8px">Chọn một file JSON trong thư mục Google Drive (hoặc thư mục dùng chung). Máy khác mở cùng file sẽ tự nhận dữ liệu mới. Dùng Chrome hoặc Edge.</p>
+            <p class="muted small" style="margin:6px 0 8px">Chọn thẳng thư mục Google Drive (khuyên dùng) để app tự tạo/đọc file <code>so-ke-toan-data.json</code>, hoặc chọn một file JSON có sẵn. Máy khác chọn cùng thư mục/file sẽ tự nhận dữ liệu mới. Dùng Chrome hoặc Edge.</p>
             <div class="btn-row">
-              <button class="btn btn-primary" data-action="file-sync-open" id="fileSyncOpenBtn">Mở file có sẵn</button>
+              <button class="btn btn-primary" data-action="file-sync-folder" id="fileSyncFolderBtn">Chọn thư mục Google Drive</button>
+              <button class="btn" data-action="file-sync-open" id="fileSyncOpenBtn">Mở file có sẵn</button>
               <button class="btn" data-action="file-sync-create" id="fileSyncCreateBtn">Tạo file mới</button>
-              <button class="btn" data-action="file-sync-disconnect" id="fileSyncDisconnectBtn" hidden>Ngắt kết nối</button>
+              <button class="btn" data-action="file-sync-flush" id="fileSyncFlushBtn" hidden>Lưu ngay</button>
+              <button class="btn" data-action="file-sync-pull" id="fileSyncPullBtn" hidden>Tải lại từ file</button>
+              <button class="btn btn-danger" data-action="file-sync-disconnect" id="fileSyncDisconnectBtn" hidden>Ngắt kết nối</button>
             </div>
             <p class="muted small" id="fileSyncHint" style="margin:8px 0 0">Chưa bật đồng bộ qua file.</p>
+            <details class="file-sync-guide">
+              <summary>Hướng dẫn nhanh trên từng máy</summary>
+              <ol>
+                <li><strong>Máy đầu tiên:</strong> bấm <strong>Chọn thư mục Google Drive</strong> và chọn thư mục dùng chung. App tự tạo file <code>so-ke-toan-data.json</code>.</li>
+                <li><strong>Máy khác:</strong> chờ Google Drive đồng bộ, bấm <strong>Chọn thư mục Google Drive</strong> và chọn đúng thư mục đó. Khi app hỏi, bấm <strong>OK</strong> để tải dữ liệu từ file.</li>
+                <li><strong>Mỗi lần mở lại:</strong> nếu trình duyệt hỏi quyền, bấm <strong>Kết nối lại</strong> ở góc phải.</li>
+                <li><strong>Lưu ý:</strong> chỉ nên nhập liệu trên một máy tại một thời điểm và bấm <strong>Tải bản sao lưu</strong> định kỳ để dự phòng.</li>
+              </ol>
+            </details>
           </div>
         </div>
       </div>
@@ -2669,6 +2686,8 @@ let cloud = null;
 const FILE_SYNC_DB = 'so_ke_toan_file_sync';
 const FILE_SYNC_STORE = 'handles';
 const FILE_SYNC_KEY = 'ledger';
+const FILE_SYNC_DIR_KEY = 'folder';
+const FILE_SYNC_FILENAME = 'so-ke-toan-data.json';
 const LOCAL_SAVED_AT = KEY + '_saved_at';
 const LOCAL_HASH = KEY + '_hash';
 let fileSync = null;
@@ -2686,6 +2705,30 @@ function hashString(s) {
 
 function fileSyncSupported() {
   return !!(window.showOpenFilePicker && window.showSaveFilePicker && window.indexedDB);
+}
+
+function fileSyncFolderSupported() {
+  return !!(window.showDirectoryPicker && window.indexedDB);
+}
+
+function fileSyncNewState(handle, dirHandle) {
+  return {
+    handle: handle,
+    dirHandle: dirHandle || null,
+    fileName: handle ? handle.name : FILE_SYNC_FILENAME,
+    ready: false,
+    dirty: false,
+    suppress: false,
+    timer: null,
+    pushing: false,
+    pendingJSON: null,
+    lastModified: 0,
+    lastHash: '',
+    lastWriteAt: 0,
+    conflict: false,
+    pollTimer: null,
+    retryCount: 0
+  };
 }
 
 function idbFileSync() {
@@ -2746,11 +2789,19 @@ function writeLocalMeta(json) {
 function fileSyncHintText() {
   const el = $('#fileSyncHint');
   if (!el) return;
+  if (!fileSyncSupported()) {
+    el.textContent = 'Trình duyệt này không hỗ trợ tự động ghi file. Hãy dùng Chrome hoặc Edge trên máy tính.';
+    return;
+  }
   if (fileSync && fileSync.ready) {
-    el.innerHTML = 'Đang đồng bộ với file <strong>' + esc(fileSync.fileName) + '</strong>. ' +
+    const where = fileSync.dirHandle ? ' trong thư mục <strong>' + esc(fileSync.dirHandle.name) + '</strong>' : '';
+    el.innerHTML = 'Đang đồng bộ với file <strong>' + esc(fileSync.fileName) + '</strong>' + where + '. ' +
       (fileSync.lastWriteAt ? 'Lần ghi gần nhất: ' + new Date(fileSync.lastWriteAt).toLocaleTimeString('vi-VN') + '.' : '');
   } else if (fileSync && fileSync.handle) {
-    el.textContent = 'Đã chọn file ' + fileSync.fileName + ' nhưng chưa được cấp quyền ghi. Bấm "Kết nối lại" khi trình duyệt hỏi.';
+    el.innerHTML = 'Đã chọn ' + (fileSync.dirHandle
+      ? 'thư mục <strong>' + esc(fileSync.dirHandle.name) + '</strong>'
+      : 'file <strong>' + esc(fileSync.fileName) + '</strong>') +
+      ' nhưng chưa được cấp quyền ghi. Bấm <strong>Kết nối lại</strong> khi trình duyệt hỏi.';
   } else {
     el.textContent = 'Chưa bật đồng bộ qua file.';
   }
@@ -2758,14 +2809,19 @@ function fileSyncHintText() {
 
 function renderFileSyncState() {
   const stateEl = $('#fileSyncState');
+  const folderBtn = $('#fileSyncFolderBtn');
   const openBtn = $('#fileSyncOpenBtn');
   const createBtn = $('#fileSyncCreateBtn');
+  const flushBtn = $('#fileSyncFlushBtn');
+  const pullBtn = $('#fileSyncPullBtn');
   const discBtn = $('#fileSyncDisconnectBtn');
+  const connected = !!(fileSync && fileSync.handle);
+  const ready = !!(fileSync && fileSync.ready);
   if (stateEl) {
-    if (fileSync && fileSync.ready) {
+    if (ready) {
       stateEl.textContent = 'Đang bật';
       stateEl.className = 'tag tag-green';
-    } else if (fileSync && fileSync.handle) {
+    } else if (connected) {
       stateEl.textContent = 'Cần kết nối lại';
       stateEl.className = 'tag tag-orange';
     } else {
@@ -2773,9 +2829,12 @@ function renderFileSyncState() {
       stateEl.className = 'tag';
     }
   }
-  if (openBtn) openBtn.hidden = !!(fileSync && fileSync.handle);
-  if (createBtn) createBtn.hidden = !!(fileSync && fileSync.handle);
-  if (discBtn) discBtn.hidden = !(fileSync && fileSync.handle);
+  if (folderBtn) folderBtn.hidden = connected;
+  if (openBtn) openBtn.hidden = connected;
+  if (createBtn) createBtn.hidden = connected;
+  if (flushBtn) flushBtn.hidden = !ready;
+  if (pullBtn) pullBtn.hidden = !ready;
+  if (discBtn) discBtn.hidden = !connected;
   fileSyncHintText();
 }
 
@@ -2785,12 +2844,14 @@ function fileSyncShowAccount() {
   const email = $('#accountEmail');
   const logout = $('#logoutBtn');
   if (bar) bar.hidden = false;
-  if (email) email.textContent = '📄 ' + fileSync.fileName;
+  if (email) email.textContent = (fileSync.dirHandle ? '📁 ' : '📄 ') + fileSync.fileName;
   if (logout) logout.hidden = true;
   const chip = $('#accountChip');
-  if (chip) chip.title = 'Đồng bộ qua file: ' + fileSync.fileName;
+  if (chip) chip.title = 'Đồng bộ qua file: ' + (fileSync.dirHandle ? fileSync.dirHandle.name + ' / ' : '') + fileSync.fileName;
   const note = $('#backupNote');
-  if (note) note.textContent = 'Dữ liệu được đồng bộ tự động qua file "' + fileSync.fileName + '" (đặt trong Google Drive hoặc thư mục dùng chung) và lưu tạm trong trình duyệt. Vẫn nên tải bản sao lưu định kỳ để dự phòng.';
+  if (note) note.textContent = 'Dữ liệu được đồng bộ tự động qua file "' + fileSync.fileName + '"' +
+    (fileSync.dirHandle ? ' trong thư mục "' + fileSync.dirHandle.name + '"' : ' (đặt trong Google Drive hoặc thư mục dùng chung)') +
+    ' và lưu tạm trong trình duyệt. Vẫn nên tải bản sao lưu định kỳ để dự phòng.';
 }
 
 function fileSyncHideAccount() {
@@ -2829,6 +2890,11 @@ function fileSyncShowBanner(kind, text) {
     if (s) s.textContent = text || 'Máy này cũng có thay đổi chưa ghi vào file. Tải dữ liệu mới từ file hay ghi đè bằng dữ liệu máy này?';
     if (primary) { primary.textContent = 'Tải dữ liệu từ file'; primary.onclick = () => fileSyncPull(true); }
     if (dismiss) { dismiss.hidden = false; dismiss.textContent = 'Ghi đè file'; dismiss.onclick = () => fileSyncForcePush(); }
+  } else if (kind === 'fileError') {
+    if (t) t.textContent = 'File dữ liệu đang lỗi hoặc đang đồng bộ';
+    if (s) s.textContent = text || 'File JSON trên đĩa chưa đọc được. Chờ Google Drive đồng bộ xong rồi bấm "Thử lại"; nếu chắc chắn dữ liệu trên máy là đúng, bấm "Ghi đè file".';
+    if (primary) { primary.textContent = 'Thử lại'; primary.onclick = () => fileSyncReconnect(); }
+    if (dismiss) { dismiss.hidden = false; dismiss.textContent = 'Ghi đè file'; dismiss.onclick = () => fileSyncForcePush(); }
   }
   b.hidden = false;
 }
@@ -2844,10 +2910,10 @@ async function fileSyncPick(create) {
   const types = [{ description: 'Dữ liệu sổ kế toán', accept: { 'application/json': ['.json'] } }];
   try {
     const handle = create
-      ? await window.showSaveFilePicker({ suggestedName: 'so-ke-toan-data.json', types })
+      ? await window.showSaveFilePicker({ suggestedName: FILE_SYNC_FILENAME, types })
       : (await window.showOpenFilePicker({ multiple: false, types }))[0];
     if (!handle) return;
-    await fileSyncAttach(handle, create);
+    await fileSyncAttach(handle, create, { dirHandle: null });
   } catch (e) {
     if (e && e.name === 'AbortError') return;
     if (e && /Đã hủy kết nối file/.test(e.message || '')) return;
@@ -2855,7 +2921,53 @@ async function fileSyncPick(create) {
   }
 }
 
-async function fileSyncAttach(handle, create) {
+async function fileSyncPickFolder() {
+  if (!fileSyncSupported()) { toast('Trình duyệt không hỗ trợ đồng bộ qua file. Hãy dùng Chrome hoặc Edge bản mới.', 'error'); return; }
+  if (!fileSyncFolderSupported()) { toast('Trình duyệt không hỗ trợ chọn thư mục. Hãy dùng Chrome hoặc Edge bản mới, hoặc chọn "Mở file có sẵn".', 'error'); return; }
+  if (cloud && cloud.ready) { toast('Đang dùng Supabase nên không bật đồng bộ qua file.', 'warn'); return; }
+  try {
+    const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    let perm = 'granted';
+    try { perm = await dir.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+    if (perm !== 'granted') {
+      try { perm = await dir.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+    }
+    if (perm !== 'granted') {
+      await idbFileSet(FILE_SYNC_DIR_KEY, dir);
+      let pendingHandle = null;
+      try { pendingHandle = await dir.getFileHandle(FILE_SYNC_FILENAME, { create: true }); } catch (e) {}
+      if (pendingHandle) {
+        await idbFileSet(FILE_SYNC_KEY, pendingHandle);
+        fileSync = fileSyncNewState(pendingHandle, dir);
+      }
+      fileSyncShowAccount();
+      renderFileSyncState();
+      fileSyncShowBanner('permission');
+      return;
+    }
+    let create = false;
+    let fileHandle = null;
+    try {
+      fileHandle = await dir.getFileHandle(FILE_SYNC_FILENAME);
+    } catch (e) {
+      if (e && e.name === 'NotFoundError') {
+        fileHandle = await dir.getFileHandle(FILE_SYNC_FILENAME, { create: true });
+        create = true;
+      } else {
+        throw e;
+      }
+    }
+    await fileSyncAttach(fileHandle, create, { dirHandle: dir });
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    if (e && /Đã hủy kết nối file/.test(e.message || '')) return;
+    toast('Không mở được thư mục: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+async function fileSyncAttach(handle, create, opts) {
+  opts = opts || {};
+  const dirHandle = opts.dirHandle || null;
   let perm = 'granted';
   try { perm = await handle.queryPermission({ mode: 'readwrite' }); } catch (e) {}
   if (perm !== 'granted') {
@@ -2863,29 +2975,30 @@ async function fileSyncAttach(handle, create) {
   }
   if (perm !== 'granted') {
     await idbFileSet(FILE_SYNC_KEY, handle);
-    fileSync = Object.assign(fileSync || {}, { handle: handle, ready: false, fileName: handle.name });
+    if (dirHandle) await idbFileSet(FILE_SYNC_DIR_KEY, dirHandle);
+    else await idbFileDel(FILE_SYNC_DIR_KEY);
+    if (fileSync) {
+      clearInterval(fileSync.pollTimer);
+      clearTimeout(fileSync.timer);
+    }
+    fileSync = fileSyncNewState(handle, dirHandle);
     fileSyncShowAccount();
     renderFileSyncState();
     fileSyncShowBanner('permission');
     return;
   }
-  await idbFileSet(FILE_SYNC_KEY, handle);
   const old = fileSync;
-  fileSync = {
-    handle: handle,
-    fileName: handle.name,
-    ready: false,
-    dirty: false,
-    suppress: true,
-    timer: null,
-    pushing: false,
-    pendingJSON: null,
-    lastModified: 0,
-    lastHash: '',
-    lastWriteAt: 0,
-    conflict: false,
-    pollTimer: null
-  };
+  if (old) {
+    clearInterval(old.pollTimer);
+    clearTimeout(old.timer);
+    old.pollTimer = null;
+    old.timer = null;
+  }
+  await idbFileSet(FILE_SYNC_KEY, handle);
+  if (dirHandle) await idbFileSet(FILE_SYNC_DIR_KEY, dirHandle);
+  else await idbFileDel(FILE_SYNC_DIR_KEY);
+  fileSync = fileSyncNewState(handle, dirHandle);
+  fileSync.suppress = true;
   try {
     const f = await handle.getFile();
     fileSync.lastModified = f.lastModified;
@@ -2899,20 +3012,26 @@ async function fileSyncAttach(handle, create) {
       let data = null;
       try { data = JSON.parse(text); } catch (e) {}
       if (!isLedgerData(data)) throw new Error('File JSON không phải dữ liệu sổ kế toán.');
-      const fileHash = hashString(JSON.stringify(data));
+      const fileJson = JSON.stringify(data);
+      const fileHash = hashString(fileJson);
       if (fileHash !== localHash) {
         const useFile = confirm('File "' + handle.name + '" đã có dữ liệu sổ kế toán.\n\nBấm OK để TẢI DỮ LIỆU TỪ FILE (thay thế dữ liệu đang mở trên máy này).\nBấm Cancel để GIỮ DỮ LIỆU TRÊN MÁY.');
         if (useFile) {
           try {
             localStorage.setItem(KEY + '_backup_before_sync', localJson);
           } catch (e) {}
-          localStorage.setItem(KEY, JSON.stringify(data));
+          localStorage.setItem(KEY, fileJson);
           localStorage.setItem(LOCAL_SAVED_AT, String(f.lastModified));
           localStorage.setItem(LOCAL_HASH, fileHash);
           fileSync.suppress = true;
           try { load(); } finally { fileSync.suppress = false; }
           renderAll();
-          fileSync.lastHash = hashString(JSON.stringify(db));
+          const normalizedJson = JSON.stringify(db);
+          fileSync.lastHash = fileHash;
+          // Ghi lại bản đã chuẩn hóa để hai máy luôn so sánh cùng một nội dung.
+          if (hashString(normalizedJson) !== fileHash) {
+            await fileSyncWriteNow(normalizedJson, true);
+          }
           toast('Đã tải dữ liệu từ file ' + handle.name);
         } else {
           if (!confirm('Ghi đè file "' + handle.name + '" bằng dữ liệu đang mở trên máy này? Dữ liệu cũ trong file sẽ bị thay thế.')) {
@@ -2933,23 +3052,37 @@ async function fileSyncAttach(handle, create) {
     setSyncStatus('saved');
     hideSyncBanner();
     fileSyncHideBanner();
-    toast('Đã kết nối đồng bộ qua file ' + handle.name);
+    toast('Đã kết nối đồng bộ qua ' + (dirHandle ? 'thư mục ' + dirHandle.name : 'file ' + handle.name));
   } catch (e) {
     fileSync = old || null;
     try {
       if (old && old.handle) await idbFileSet(FILE_SYNC_KEY, old.handle);
       else await idbFileDel(FILE_SYNC_KEY);
+      if (old && old.dirHandle) await idbFileSet(FILE_SYNC_DIR_KEY, old.dirHandle);
+      else await idbFileDel(FILE_SYNC_DIR_KEY);
     } catch (err) {}
+    if (fileSync && fileSync.ready) fileSyncStartPolling();
     throw e;
   }
 }
 
 async function fileSyncReconnect() {
-  if (!fileSync || !fileSync.handle) { fileSyncPick(false); return; }
+  if (!fileSync || (!fileSync.handle && !fileSync.dirHandle)) { fileSyncPickFolder(); return; }
   try {
+    if (fileSync.dirHandle) {
+      let perm = 'granted';
+      try { perm = await fileSync.dirHandle.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+      if (perm !== 'granted') {
+        try { perm = await fileSync.dirHandle.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+      }
+      if (perm !== 'granted') { toast('Chưa được cấp quyền ghi thư mục.', 'warn'); return; }
+      const fh = await fileSync.dirHandle.getFileHandle(FILE_SYNC_FILENAME, { create: true });
+      await fileSyncAttach(fh, false, { dirHandle: fileSync.dirHandle });
+      return;
+    }
     const perm = await fileSync.handle.requestPermission({ mode: 'readwrite' });
     if (perm !== 'granted') { toast('Chưa được cấp quyền ghi file.', 'warn'); return; }
-    await fileSyncAttach(fileSync.handle, false);
+    await fileSyncAttach(fileSync.handle, false, { dirHandle: null });
   } catch (e) {
     toast('Không kết nối lại được: ' + (e && e.message ? e.message : e), 'error');
   }
@@ -2962,6 +3095,7 @@ async function fileSyncWriteNow(json, force) {
   if (!force && hash === fileSync.lastHash) {
     fileSync.dirty = false;
     fileSync.pendingJSON = null;
+    setSyncStatus('saved');
     return true;
   }
   fileSync.pushing = true;
@@ -2976,6 +3110,7 @@ async function fileSyncWriteNow(json, force) {
     fileSync.lastWriteAt = Date.now();
     fileSync.dirty = false;
     fileSync.pendingJSON = null;
+    fileSync.retryCount = 0;
     clearTimeout(fileSync.timer);
     fileSync.timer = null;
     writeLocalMeta(text);
@@ -2985,9 +3120,19 @@ async function fileSyncWriteNow(json, force) {
   } catch (e) {
     fileSync.dirty = true;
     fileSync.pendingJSON = text;
-    setSyncStatus('error');
     clearTimeout(fileSync.timer);
-    fileSync.timer = setTimeout(fileSyncFlush, 5000);
+    fileSync.timer = null;
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    if (denied) {
+      // Trình duyệt thu hồi quyền ghi: dừng tự ghi và mời kết nối lại.
+      fileSync.ready = false;
+      setSyncStatus('error');
+      fileSyncShowBanner('permission', 'Trình duyệt đã thu hồi quyền ghi file. Bấm "Kết nối lại" để tiếp tục đồng bộ.');
+      renderFileSyncState();
+    } else {
+      setSyncStatus('error');
+      fileSync.timer = setTimeout(fileSyncFlush, 5000);
+    }
     return false;
   } finally {
     fileSync.pushing = false;
@@ -3026,26 +3171,49 @@ async function fileSyncFlush() {
     const f = await fileSync.handle.getFile();
     if (f.lastModified > fileSync.lastModified) {
       const text = await f.text();
-      const data = JSON.parse(text);
-      if (isLedgerData(data)) {
-        const fileHash = hashString(JSON.stringify(data));
-        fileSync.lastModified = f.lastModified;
-        if (fileHash === payloadHash) {
-          fileSync.lastHash = fileHash;
-          fileSync.dirty = false;
-          fileSync.pendingJSON = null;
-          setSyncStatus('saved');
-          return;
-        }
-        if (fileHash !== fileSync.lastHash) {
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) {}
+      if (!isLedgerData(data)) {
+        // Google Drive có thể đang ghi dở file. Chờ đồng bộ xong rồi thử lại,
+        // tuyệt đối không ghi đè lên file đang dở.
+        fileSync.retryCount = (fileSync.retryCount || 0) + 1;
+        setSyncStatus('pending');
+        if (fileSync.retryCount <= 10) {
+          fileSync.timer = setTimeout(fileSyncFlush, 3000);
+        } else {
           fileSync.conflict = true;
           setSyncStatus('conflict');
-          fileSyncShowBanner('conflict');
-          return;
+          fileSyncShowBanner('conflict', 'File dữ liệu đang được Google Drive đồng bộ hoặc bị lỗi. Chờ một lát rồi bấm "Tải dữ liệu từ file"; nếu chắc chắn dữ liệu trên máy là đúng, bấm "Ghi đè file".');
         }
+        return;
+      }
+      const fileHash = hashString(JSON.stringify(data));
+      fileSync.lastModified = f.lastModified;
+      fileSync.retryCount = 0;
+      if (fileHash === payloadHash) {
+        fileSync.lastHash = fileHash;
+        fileSync.dirty = false;
+        fileSync.pendingJSON = null;
+        setSyncStatus('saved');
+        return;
+      }
+      if (fileHash !== fileSync.lastHash) {
+        fileSync.conflict = true;
+        setSyncStatus('conflict');
+        fileSyncShowBanner('conflict');
+        return;
       }
     }
-  } catch (e) {}
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    if (denied) {
+      fileSync.ready = false;
+      setSyncStatus('error');
+      fileSyncShowBanner('permission', 'Trình duyệt đã thu hồi quyền ghi file. Bấm "Kết nối lại" để tiếp tục đồng bộ.');
+      renderFileSyncState();
+      return;
+    }
+  }
   await fileSyncWriteNow(payload, false);
 }
 
@@ -3061,6 +3229,10 @@ async function fileSyncPull(force) {
     if (fileHash === hashString(JSON.stringify(db)) && !fileSync.dirty) {
       fileSync.lastModified = f.lastModified;
       fileSync.lastHash = fileHash;
+      fileSync.conflict = false;
+      fileSync.retryCount = 0;
+      fileSyncHideBanner();
+      setSyncStatus('saved');
       return true;
     }
     fileSync.suppress = true;
@@ -3071,13 +3243,22 @@ async function fileSyncPull(force) {
       load();
     } finally { fileSync.suppress = false; }
     fileSync.lastModified = f.lastModified;
-    fileSync.lastHash = hashString(JSON.stringify(db));
+    fileSync.lastHash = fileHash;
     fileSync.dirty = false;
     fileSync.pendingJSON = null;
     fileSync.conflict = false;
+    fileSync.retryCount = 0;
     clearTimeout(fileSync.timer);
     fileSync.timer = null;
+    const normalizedJson = JSON.stringify(db);
+    if (hashString(normalizedJson) !== fileHash) {
+      // Ghi lại dữ liệu đã chuẩn hóa để lần sau hai máy so sánh khớp nhau.
+      await fileSyncWriteNow(normalizedJson, true);
+    }
+    fileSync.ready = true;
+    fileSyncStartPolling();
     fileSyncHideBanner();
+    renderFileSyncState();
     renderAll();
     setSyncStatus('saved');
     toast('Đã tải dữ liệu mới từ file');
@@ -3091,8 +3272,17 @@ async function fileSyncPull(force) {
 async function fileSyncForcePush() {
   if (!confirm('Ghi đè file dữ liệu bằng dữ liệu đang mở trên máy này? Thay đổi chưa tải trên máy khác sẽ bị mất.')) return;
   fileSyncHideBanner();
-  if (fileSync) fileSync.conflict = false;
-  await fileSyncWriteNow(JSON.stringify(db), true);
+  if (fileSync) {
+    fileSync.conflict = false;
+    fileSync.ready = true;
+  }
+  const ok = await fileSyncWriteNow(JSON.stringify(db), true);
+  if (!ok) {
+    toast('Chưa ghi được vào file. Kiểm tra quyền truy cập rồi thử lại.', 'error');
+    return;
+  }
+  fileSyncStartPolling();
+  renderFileSyncState();
   toast('Đã ghi đè dữ liệu vào file');
 }
 
@@ -3103,12 +3293,17 @@ async function fileSyncCheck() {
     const f = await fileSync.handle.getFile();
     if (f.lastModified <= fileSync.lastModified) return;
     const text = await f.text();
-    const data = JSON.parse(text);
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) {}
     if (!isLedgerData(data)) return;
     const fileHash = hashString(JSON.stringify(data));
     if (fileHash === hashString(JSON.stringify(db))) {
       fileSync.lastModified = f.lastModified;
       fileSync.lastHash = fileHash;
+      fileSync.conflict = false;
+      fileSync.retryCount = 0;
+      fileSyncHideBanner();
+      setSyncStatus('saved');
       return;
     }
     fileSync.lastModified = f.lastModified;
@@ -3119,7 +3314,37 @@ async function fileSyncCheck() {
       return;
     }
     await fileSyncPull(true);
-  } catch (e) {}
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    if (denied) {
+      fileSync.ready = false;
+      setSyncStatus('error');
+      fileSyncShowBanner('permission', 'Trình duyệt đã thu hồi quyền đọc file. Bấm "Kết nối lại" để tiếp tục đồng bộ.');
+      renderFileSyncState();
+    }
+  }
+}
+
+async function fileSyncManualSave() {
+  if (!fileSync || !fileSync.handle) return;
+  if (!fileSync.ready) { fileSyncShowBanner('permission'); return; }
+  if (fileSync.conflict && !confirm('File có dữ liệu mới từ máy khác. Ghi đè bằng dữ liệu đang mở trên máy này?')) return;
+  fileSync.conflict = false;
+  fileSyncHideBanner();
+  const ok = await fileSyncWriteNow(JSON.stringify(db), true);
+  if (ok) toast('Đã lưu dữ liệu vào file');
+}
+
+async function fileSyncManualPull() {
+  if (!fileSync || !fileSync.handle) return;
+  if (!fileSync.ready) { fileSyncShowBanner('permission'); return; }
+  if (fileSync.dirty || fileSync.timer) {
+    if (!confirm('Máy này có thay đổi chưa ghi vào file. Tải dữ liệu từ file sẽ bỏ các thay đổi đó. Tiếp tục?')) return;
+  }
+  const before = JSON.stringify(db);
+  const ok = await fileSyncPull(true);
+  if (!ok) return;
+  if (JSON.stringify(db) === before) toast('Dữ liệu trên file đang là mới nhất');
 }
 
 function fileSyncStartPolling() {
@@ -3147,6 +3372,7 @@ async function fileSyncDisconnect() {
     fileSync = null;
   }
   try { await idbFileDel(FILE_SYNC_KEY); } catch (e) {}
+  try { await idbFileDel(FILE_SYNC_DIR_KEY); } catch (e) {}
   fileSyncHideBanner();
   fileSyncHideAccount();
   renderFileSyncState();
@@ -3157,24 +3383,20 @@ async function fileSyncDisconnect() {
 
 async function fileSyncBoot(localSavedAtBeforeBoot) {
   if (!fileSyncSupported()) return;
+  let dirHandle = null;
   let handle = null;
+  try { dirHandle = await idbFileGet(FILE_SYNC_DIR_KEY); } catch (e) {}
   try { handle = await idbFileGet(FILE_SYNC_KEY); } catch (e) {}
+  if (dirHandle) {
+    try {
+      const dirPerm = await dirHandle.queryPermission({ mode: 'readwrite' });
+      if (dirPerm === 'granted') {
+        handle = await dirHandle.getFileHandle(FILE_SYNC_FILENAME, { create: true });
+      }
+    } catch (e) {}
+  }
   if (!handle) return;
-  fileSync = {
-    handle: handle,
-    fileName: handle.name,
-    ready: false,
-    dirty: false,
-    suppress: false,
-    timer: null,
-    pushing: false,
-    pendingJSON: null,
-    lastModified: 0,
-    lastHash: '',
-    lastWriteAt: 0,
-    conflict: false,
-    pollTimer: null
-  };
+  fileSync = fileSyncNewState(handle, dirHandle);
   let perm = 'prompt';
   try { perm = await handle.queryPermission({ mode: 'readwrite' }); } catch (e) {}
   if (perm === 'granted') {
@@ -3184,12 +3406,14 @@ async function fileSyncBoot(localSavedAtBeforeBoot) {
       const text = await f.text();
       const localRaw = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
       let fromFile = false;
+      let fileHash = '';
+      let fileInvalid = false;
       if (text.trim()) {
         let data = null;
         try { data = JSON.parse(text); } catch (e) {}
         if (isLedgerData(data)) {
           const fileJson = JSON.stringify(data);
-          const fileHash = hashString(fileJson);
+          fileHash = hashString(fileJson);
           const localHash = localRaw ? hashString(localRaw) : '';
           if (localRaw && localHash === fileHash) {
             fileSync.lastHash = fileHash;
@@ -3202,12 +3426,28 @@ async function fileSyncBoot(localSavedAtBeforeBoot) {
             fileSync.lastHash = fileHash;
             fromFile = true;
           }
+        } else {
+          fileInvalid = true;
         }
+      }
+      if (fileInvalid) {
+        // Không tự ghi đè lên file đang lỗi/đang được Drive đồng bộ dở.
+        fileSync.ready = false;
+        fileSyncShowAccount();
+        renderFileSyncState();
+        fileSyncShowBanner('fileError', 'File "' + handle.name + '" chưa đọc được. Có thể Google Drive đang đồng bộ dở. Chờ một lát rồi bấm "Thử lại", hoặc "Ghi đè file" nếu chắc chắn dữ liệu trên máy này là đúng.');
+        return;
       }
       if (fromFile) {
         fileSync.suppress = true;
         try { load(); renderAll(); } finally { fileSync.suppress = false; }
-        fileSync.lastHash = hashString(JSON.stringify(db));
+        const normalizedJson = JSON.stringify(db);
+        const normalizedHash = hashString(normalizedJson);
+        fileSync.lastHash = fileHash;
+        // Ghi lại bản đã chuẩn hóa để hai máy luôn so sánh cùng một nội dung.
+        if (normalizedHash !== fileHash) {
+          await fileSyncWriteNow(normalizedJson, true);
+        }
       }
       fileSync.ready = true;
       const finalJson = JSON.stringify(db);
@@ -11472,8 +11712,11 @@ function handleAction(btn) {
     case 'save-opening-stock': saveOpeningStock(); break;
     case 'download-json': downloadJSON(); break;
     case 'restore-json-btn': $('#restoreFile').click(); break;
+    case 'file-sync-folder': fileSyncPickFolder(); break;
     case 'file-sync-open': fileSyncPick(false); break;
     case 'file-sync-create': fileSyncPick(true); break;
+    case 'file-sync-flush': fileSyncManualSave(); break;
+    case 'file-sync-pull': fileSyncManualPull(); break;
     case 'file-sync-disconnect': fileSyncDisconnect(); break;
     case 'load-sample': loadSample(); break;
     case 'wipe-data': wipeData(); break;
