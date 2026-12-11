@@ -144,6 +144,17 @@ Hiện import hỗ trợ **danh mục + số dư đầu kỳ**. Nhập chứng t
 
 Trước khi nhập lần đầu, hãy bấm **Xóa toàn bộ** để bỏ dữ liệu mẫu. Nếu mã đã tồn tại, app cập nhật dòng đó; mã mới sẽ được tạo mới.
 
+## Sao lưu tự động ra thư mục
+
+Vào **Dữ liệu & cài đặt → Sao lưu tự động ra thư mục**:
+
+- Bấm **Chọn thư mục sao lưu**, chọn một thư mục trong Google Drive/OneDrive hoặc thư mục trên máy.
+- Mỗi khi lưu dữ liệu, app tự ghi file `so-ke-toan-backup-YYYY-MM-DD.json` vào thư mục đó và giữ **30 ngày gần nhất**.
+- Nếu mở lại trình duyệt mà bị hỏi quyền, bấm **Kết nối lại**.
+- Nút **Sao lưu ngay** để ghi ngay; nút **Tắt** để ngừng tự động (file đã ghi vẫn giữ nguyên).
+
+Vẫn nên bấm **Tải bản sao lưu** định kỳ để có thêm một bản JSON độc lập.
+
 ## Lưu ý nghiệp vụ
 
 Đây là sổ kế toán **nội bộ**, chưa thay thế phần mềm hóa đơn điện tử/phần mềm kế toán theo quy định. Nên nhờ kế toán đối chiếu công thức, số dư và báo cáo trước khi dùng chính thức. Báo cáo in hiện chưa có tên công ty/địa chỉ/MST; nếu cần in chính thức, hãy bổ sung trước.

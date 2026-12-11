@@ -1586,6 +1586,22 @@ input.open-input[type=number]{border-radius:10px;height:28px}
         <input type="file" id="importExcelFile" accept=".xlsx,.xls" hidden>
       </div>
     </div>
+    <div class="panel" style="margin-bottom:12px">
+      <div class="panel-head">
+        <div class="panel-title">Sao lưu tự động ra thư mục</div>
+        <span id="autoBackupState" class="tag">Chưa bật</span>
+      </div>
+      <div class="panel-body">
+        <p class="muted small" style="margin:0 0 8px">Chọn một thư mục (Google Drive/OneDrive hoặc thư mục trên máy). Mỗi khi lưu dữ liệu, app tự ghi file JSON backup vào đó và giữ 30 ngày gần nhất.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" data-action="backup-pick-folder" id="backupPickBtn">Chọn thư mục sao lưu</button>
+          <button class="btn" data-action="backup-reconnect" id="backupReconnectBtn" hidden>Kết nối lại</button>
+          <button class="btn" data-action="backup-now" id="backupNowBtn" hidden>Sao lưu ngay</button>
+          <button class="btn btn-danger" data-action="backup-disable" id="backupDisableBtn" hidden>Tắt</button>
+        </div>
+        <p class="muted small" id="autoBackupHint" style="margin:8px 0 0">Chưa chọn thư mục sao lưu.</p>
+      </div>
+    </div>
     <div class="data-grid">
       <div class="panel">
         <div class="panel-head"><div class="panel-title">Sao lưu &amp; phục hồi</div></div>
@@ -2618,6 +2634,7 @@ function save() {
   writeLocalMeta(json);
   cloudScheduleSave(json);
   fileScheduleSave(json);
+  autoBackupSchedule();
 }
 
 function load() {
@@ -2729,8 +2746,19 @@ const FILE_SYNC_DIR_KEY = 'folder';
 const FILE_SYNC_FILENAME = 'so-ke-toan-data.json';
 const LOCAL_SAVED_AT = KEY + '_saved_at';
 const LOCAL_HASH = KEY + '_hash';
+const BACKUP_DIR_KEY = 'backup_dir';
+const BACKUP_META = KEY + '_backup_meta';
+const BACKUP_PREFIX = 'so-ke-toan-backup-';
+const BACKUP_KEEP_DAYS = 30;
 let fileSync = null;
 let fileSyncListenersBound = false;
+let backupDir = null;
+let backupReady = false;
+let backupBooted = false;
+let backupTimer = null;
+let backupBusy = false;
+let backupPending = false;
+let backupCleanupDate = '';
 
 function hashString(s) {
   s = String(s == null ? '' : s);
@@ -3315,6 +3343,7 @@ async function fileSyncPull(force) {
     renderFileSyncState();
     renderAll();
     setSyncStatus('saved');
+    autoBackupSchedule();
     toast('Đã tải dữ liệu mới từ file');
     return true;
   } catch (e) {
@@ -3524,6 +3553,189 @@ async function fileSyncBoot(localSavedAtBeforeBoot) {
   fileSyncShowBanner('permission');
 }
 
+// ====== SAO LƯU TỰ ĐỘNG RA THƯ MỤC ======
+function readBackupMeta() {
+  try { return JSON.parse(localStorage.getItem(BACKUP_META) || 'null'); } catch (e) { return null; }
+}
+
+function renderAutoBackupState() {
+  const stateEl = $('#autoBackupState');
+  const pickBtn = $('#backupPickBtn');
+  const reconnectBtn = $('#backupReconnectBtn');
+  const nowBtn = $('#backupNowBtn');
+  const offBtn = $('#backupDisableBtn');
+  const hint = $('#autoBackupHint');
+  const connected = !!backupDir;
+  const supported = fileSyncFolderSupported();
+  const meta = readBackupMeta();
+  if (stateEl) {
+    if (backupReady) { stateEl.textContent = 'Đang bật'; stateEl.className = 'tag tag-green'; }
+    else if (connected) { stateEl.textContent = 'Cần kết nối lại'; stateEl.className = 'tag tag-orange'; }
+    else { stateEl.textContent = 'Chưa bật'; stateEl.className = 'tag'; }
+  }
+  if (pickBtn) {
+    pickBtn.disabled = !supported;
+    pickBtn.textContent = !supported ? 'Trình duyệt không hỗ trợ chọn thư mục' : (connected ? 'Đổi thư mục' : 'Chọn thư mục sao lưu');
+  }
+  if (reconnectBtn) reconnectBtn.hidden = !(connected && !backupReady);
+  if (nowBtn) nowBtn.hidden = !backupReady;
+  if (offBtn) offBtn.hidden = !connected;
+  if (hint) {
+    if (!supported) {
+      hint.textContent = 'Trình duyệt này không hỗ trợ chọn thư mục. Hãy dùng Chrome/Edge trên máy tính, hoặc dùng nút Tải bản sao lưu thủ công.';
+    } else if (backupReady) {
+      hint.textContent = 'Đang tự lưu vào thư mục "' + (backupDir.name || 'đã chọn') + '". ' + (meta && meta.at ? 'Lần cuối: ' + new Date(meta.at).toLocaleString('vi-VN') + ' · ' + meta.file : 'Chưa có bản sao lưu nào.');
+    } else if (connected) {
+      hint.textContent = 'Trình duyệt cần cấp lại quyền ghi vào thư mục. Bấm "Kết nối lại" hoặc "Đổi thư mục".';
+    } else {
+      hint.textContent = 'Chưa chọn thư mục. Nên chọn thư mục trong Google Drive/OneDrive để backup tự đồng bộ lên cloud.';
+    }
+  }
+}
+
+async function autoBackupBoot() {
+  if (backupBooted) return;
+  backupBooted = true;
+  window.addEventListener('pagehide', () => { if (backupReady && backupDir) autoBackupWrite(false); });
+  try {
+    const dir = await idbFileGet(BACKUP_DIR_KEY);
+    if (!dir) { renderAutoBackupState(); return; }
+    backupDir = dir;
+    let perm = 'prompt';
+    try { perm = await dir.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+    backupReady = perm === 'granted';
+    renderAutoBackupState();
+    if (backupReady) autoBackupSchedule();
+  } catch (e) {
+    backupDir = null;
+    backupReady = false;
+    renderAutoBackupState();
+  }
+}
+
+async function autoBackupPickFolder() {
+  if (!fileSyncFolderSupported()) {
+    toast('Trình duyệt không hỗ trợ chọn thư mục. Hãy dùng Chrome/Edge trên máy tính.', 'error');
+    return;
+  }
+  try {
+    const dir = await window.showDirectoryPicker({ mode: 'readwrite' });
+    let perm = 'granted';
+    try { perm = await dir.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+    if (perm !== 'granted') {
+      try { perm = await dir.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+    }
+    if (perm !== 'granted') { toast('Chưa được cấp quyền ghi vào thư mục.', 'warn'); return; }
+    backupDir = dir;
+    backupReady = true;
+    backupCleanupDate = '';
+    await idbFileSet(BACKUP_DIR_KEY, dir);
+    const ok = await autoBackupWrite(false);
+    renderAutoBackupState();
+    toast(ok ? 'Đã bật sao lưu tự động' : 'Đã chọn thư mục nhưng chưa ghi được bản sao lưu', ok ? '' : 'warn');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    toast('Không chọn được thư mục: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+async function autoBackupReconnect() {
+  if (!backupDir) { autoBackupPickFolder(); return; }
+  try {
+    const perm = await backupDir.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { toast('Chưa được cấp quyền ghi vào thư mục.', 'warn'); return; }
+    backupReady = true;
+    renderAutoBackupState();
+    await autoBackupWrite(true);
+  } catch (e) {
+    toast('Không kết nối lại được thư mục: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+async function autoBackupDisable() {
+  if (!backupDir) return;
+  if (!confirm('Tắt sao lưu tự động? Các file backup đã ghi vẫn được giữ nguyên.')) return;
+  clearTimeout(backupTimer);
+  backupTimer = null;
+  backupDir = null;
+  backupReady = false;
+  try { await idbFileDel(BACKUP_DIR_KEY); } catch (e) {}
+  try { localStorage.removeItem(BACKUP_META); } catch (e) {}
+  renderAutoBackupState();
+  toast('Đã tắt sao lưu tự động');
+}
+
+function autoBackupSchedule() {
+  if (!backupReady || !backupDir) return;
+  clearTimeout(backupTimer);
+  backupTimer = setTimeout(() => { autoBackupWrite(false); }, 4000);
+}
+
+async function autoBackupCleanup() {
+  if (!backupDir) return;
+  const names = [];
+  try {
+    for await (const entry of backupDir.values()) {
+      if (entry.kind !== 'file') continue;
+      if (/^so-ke-toan-backup-\d{4}-\d{2}-\d{2}\.json$/.test(entry.name)) names.push(entry.name);
+    }
+  } catch (e) { return; }
+  names.sort();
+  const removeCount = Math.max(0, names.length - BACKUP_KEEP_DAYS);
+  for (let i = 0; i < removeCount; i++) {
+    try { await backupDir.removeEntry(names[i]); } catch (e) {}
+  }
+}
+
+async function autoBackupWrite(force) {
+  if (!backupDir || !backupReady) {
+    if (force) toast('Chưa kết nối thư mục sao lưu.', 'warn');
+    return false;
+  }
+  if (backupBusy) { backupPending = true; return false; }
+  backupBusy = true;
+  try {
+    const now = new Date();
+    const date = toISO(now);
+    const fileName = BACKUP_PREFIX + date + '.json';
+    const json = JSON.stringify(db, null, 2);
+    const fh = await backupDir.getFileHandle(fileName, { create: true });
+    const w = await fh.createWritable();
+    await w.write(json);
+    await w.close();
+    try {
+      const latest = await backupDir.getFileHandle(BACKUP_PREFIX + 'latest.json', { create: true });
+      const lw = await latest.createWritable();
+      await lw.write(json);
+      await lw.close();
+    } catch (e) {}
+    try { localStorage.setItem(BACKUP_META, JSON.stringify({ at: now.getTime(), file: fileName })); } catch (e) {}
+    if (backupCleanupDate !== date) {
+      backupCleanupDate = date;
+      await autoBackupCleanup();
+    }
+    renderAutoBackupState();
+    if (force) toast('Đã sao lưu vào thư mục');
+    return true;
+  } catch (e) {
+    const denied = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    const lost = e && (e.name === 'NotFoundError' || e.name === 'TypeMismatchError');
+    if (denied || lost) {
+      backupReady = false;
+      renderAutoBackupState();
+      toast(lost ? 'Không tìm thấy thư mục sao lưu. Bấm "Kết nối lại" hoặc "Đổi thư mục".' : 'Cần kết nối lại thư mục sao lưu.', 'warn');
+    } else {
+      toast('Không ghi được bản sao lưu: ' + (e && e.message ? e.message : e), 'error');
+    }
+    return false;
+  } finally {
+    backupBusy = false;
+    if (backupPending) {
+      backupPending = false;
+      autoBackupSchedule();
+    }
+  }
+}
 
 function cloudScheduleSave(json) {
   if (!cloud || !cloud.ready || cloud.suppress) return;
@@ -3602,6 +3814,7 @@ function cloudApply() {
   try { load(); } finally { cloud.suppress = false; }
   renderAll();
   setSyncStatus('saved');
+  autoBackupSchedule();
 }
 
 function cloudOnRemote(payload) {
@@ -12526,6 +12739,10 @@ function handleAction(btn) {
     case 'export-excel': exportExcel(); break;
     case 'download-excel-template': downloadExcelTemplate(); break;
     case 'import-excel-btn': $('#importExcelFile').click(); break;
+    case 'backup-pick-folder': autoBackupPickFolder(); break;
+    case 'backup-reconnect': autoBackupReconnect(); break;
+    case 'backup-now': autoBackupWrite(true); break;
+    case 'backup-disable': autoBackupDisable(); break;
     case 'file-sync-folder': fileSyncPickFolder(); break;
     case 'file-sync-open': fileSyncPick(false); break;
     case 'file-sync-create': fileSyncPick(true); break;
@@ -12955,6 +13172,7 @@ function init() {
       if (!document.querySelector('.modal.open')) openHelpModal();
     }, 700);
   }
+  autoBackupBoot();
 }
 
 bootApp();
