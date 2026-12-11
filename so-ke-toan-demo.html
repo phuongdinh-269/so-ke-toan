@@ -1570,6 +1570,22 @@ input.open-input[type=number]{border-radius:10px;height:28px}
       </div>
       <div class="panel-body" id="bankAccountsSummary"></div>
     </div>
+    <div class="panel" style="margin-bottom:12px">
+      <div class="panel-head">
+        <div class="panel-title">Nhập / xuất Excel</div>
+        <span class="page-meta">Danh mục và số dư đầu kỳ</span>
+      </div>
+      <div class="panel-body">
+        <p class="muted small" style="margin:0 0 8px">Xuất toàn bộ sổ ra Excel để lưu trữ/đối chiếu. Tải file mẫu để nhập danh mục và số dư đầu kỳ từ Excel.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" data-action="export-excel">Xuất Excel</button>
+          <button class="btn" data-action="download-excel-template">Tải file mẫu nhập</button>
+          <button class="btn" data-action="import-excel-btn">Nhập từ Excel</button>
+        </div>
+        <p class="muted small" style="margin:8px 0 0">Trước khi nhập, app tự tải bản sao lưu JSON. Nếu đang có dữ liệu mẫu, hãy bấm <strong>Xóa toàn bộ</strong> trước. File mẫu có các sheet: Đối tác, Nhân viên, Hàng hóa, Nguyên vật liệu, Định mức, Ngân hàng, Số dư đầu kỳ.</p>
+        <input type="file" id="importExcelFile" accept=".xlsx,.xls" hidden>
+      </div>
+    </div>
     <div class="data-grid">
       <div class="panel">
         <div class="panel-head"><div class="panel-title">Sao lưu &amp; phục hồi</div></div>
@@ -2422,6 +2438,7 @@ input.open-input[type=number]{border-radius:10px;height:28px}
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 // ====== CẤU HÌNH SUPABASE ======
 // Điền 2 giá trị lấy từ Supabase Dashboard > Project Settings > API.
@@ -4154,6 +4171,7 @@ function bankOpeningTotal() { return (db.bankAccounts || []).reduce((s, a) => s 
 
 function seedBankAccounts(total) {
   const t = Math.max(0, Number(total) || 0);
+  if (t <= 0) return [];
   const first = Math.round(t * 0.6);
   const second = Math.round(t * 0.25);
   return [
@@ -11580,6 +11598,755 @@ function restoreJSON(e) {
   reader.readAsText(file);
 }
 
+// ====== NHẬP / XUẤT EXCEL ======
+const XL = {
+  code: ['Mã', 'Ma', 'Code', 'Mã số', 'Mã đối tác', 'Mã khách hàng', 'Mã nhà cung cấp', 'Mã nhân viên', 'Mã hàng', 'Mã sản phẩm', 'Mã NVL', 'Mã nguyên vật liệu', 'Mã thành phẩm'],
+  name: ['Tên', 'Ten', 'Name', 'Tên đối tác', 'Tên khách hàng', 'Tên nhà cung cấp', 'Tên nhân viên', 'Tên hàng', 'Tên sản phẩm', 'Tên NVL', 'Tên nguyên vật liệu', 'Tên thành phẩm'],
+  type: ['Loại', 'Loai', 'Type', 'Vai trò', 'Vai tro'],
+  taxCode: ['MST', 'Mã số thuế', 'Ma so thue', 'Tax code'],
+  phone: ['Điện thoại', 'Dien thoai', 'Phone', 'SĐT', 'So dien thoai'],
+  email: ['Email', 'E-mail'],
+  address: ['Địa chỉ', 'Dia chi', 'Address'],
+  group: ['Nhóm', 'Nhom', 'Group'],
+  creditDays: ['Công nợ (ngày)', 'Cong no (ngay)', 'Số ngày công nợ', 'So ngay cong no', 'Credit days'],
+  maxDebt: ['Hạn mức nợ', 'Han muc no', 'Max debt'],
+  note: ['Ghi chú', 'Ghi chu', 'Note'],
+  position: ['Chức vụ', 'Chuc vu', 'Position'],
+  department: ['Bộ phận', 'Bo phan', 'Department'],
+  startDate: ['Ngày vào', 'Ngay vao', 'Ngày bắt đầu', 'Ngay bat dau', 'Start date'],
+  unit: ['ĐVT', 'Don vi tinh', 'Đơn vị tính', 'Unit'],
+  cost: ['Giá vốn', 'Gia von', 'Cost', 'Đơn giá vốn'],
+  price: ['Giá bán', 'Gia ban', 'Price', 'Đơn giá bán'],
+  minStock: ['Tồn tối thiểu', 'Ton toi thieu', 'Min stock', 'Định mức tồn'],
+  opening: ['Tồn đầu kỳ', 'Ton dau ky', 'Opening qty', 'Số lượng đầu kỳ'],
+  openingCost: ['Giá vốn đầu kỳ', 'Gia von dau ky', 'Opening cost'],
+  productCode: ['Mã thành phẩm', 'Ma thanh pham', 'Mã sản phẩm', 'Ma san pham', 'Product code'],
+  materialCode: ['Mã NVL', 'Ma NVL', 'Mã nguyên vật liệu', 'Ma nguyen vat lieu', 'Material code'],
+  qty: ['Số lượng', 'So luong', 'Qty', 'Quantity'],
+  bankName: ['Tên ngân hàng', 'Ten ngan hang', 'Ngân hàng', 'Ngan hang', 'Bank'],
+  accountNo: ['Số tài khoản', 'So tai khoan', 'STK', 'Account number'],
+  openingBalance: ['Số dư đầu kỳ', 'So du dau ky', 'Opening balance'],
+  amount: ['Số tiền', 'So tien', 'Amount', 'Giá trị', 'Gia tri']
+};
+
+function excelReady() {
+  if (!window.XLSX) {
+    toast('Chưa tải được thư viện Excel. Kiểm tra mạng rồi tải lại trang.', 'error');
+    return false;
+  }
+  return true;
+}
+
+function excelSheetName(name) {
+  return String(name).replace(/[\\\/\?\*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31) || 'Sheet';
+}
+
+function excelAoaSheet(aoa) {
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const widths = [];
+  aoa.forEach(row => (row || []).forEach((cell, i) => {
+    const len = String(cell == null ? '' : cell).length;
+    widths[i] = Math.max(widths[i] || 8, Math.min(45, len + 2));
+  }));
+  ws['!cols'] = widths.map(w => ({ wch: w }));
+  return ws;
+}
+
+function excelAddSheet(wb, name, aoa) {
+  XLSX.utils.book_append_sheet(wb, excelAoaSheet(aoa), excelSheetName(name));
+}
+
+function excelNormalizeHeader(v) {
+  return String(v == null ? '' : v).trim().toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function excelFindSheet(wb, name) {
+  const target = excelNormalizeHeader(name);
+  const key = Object.keys(wb.Sheets).find(k => excelNormalizeHeader(k) === target);
+  return key ? wb.Sheets[key] : null;
+}
+
+function excelReadRows(wb, name) {
+  const ws = excelFindSheet(wb, name);
+  if (!ws) return [];
+  return XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
+}
+
+function excelCell(row, aliases) {
+  const map = {};
+  Object.keys(row || {}).forEach(k => { map[excelNormalizeHeader(k)] = row[k]; });
+  for (const alias of aliases) {
+    const key = excelNormalizeHeader(alias);
+    if (map[key] !== undefined && map[key] !== '') return map[key];
+  }
+  return '';
+}
+
+function excelText(row, aliases) {
+  const v = excelCell(row, aliases);
+  return v == null ? '' : String(v).trim();
+}
+
+function excelNum(row, aliases) {
+  const v = excelCell(row, aliases);
+  if (v === '' || v == null) return null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  let s = String(v).trim().replace(/\s/g, '').replace(/[đĐ]/g, '').replace(/vnd/gi, '');
+  if (!s) return null;
+  const neg = s.charAt(0) === '-';
+  if (neg) s = s.slice(1);
+  s = s.replace(/[^0-9.,]/g, '');
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  if (lastComma > -1 && lastDot > -1) {
+    if (lastComma > lastDot) s = s.replace(/\./g, '').replace(/,/g, '.');
+    else s = s.replace(/,/g, '');
+  } else if (lastDot > -1) {
+    if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+  } else if (lastComma > -1) {
+    if (/^\d{1,3}(,\d{3})+$/.test(s)) s = s.replace(/,/g, '');
+    else s = s.replace(/,/g, '.');
+  }
+  const n = Number(s);
+  return isFinite(n) ? (neg ? -n : n) : null;
+}
+
+function excelDateText(row, aliases) {
+  const v = excelCell(row, aliases);
+  if (!v) return '';
+  if (v instanceof Date) return toISO(v);
+  const s = String(v).trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return m[1] + '-' + pad(m[2]) + '-' + pad(m[3]);
+  m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if (m) return m[3] + '-' + pad(m[2]) + '-' + pad(m[1]);
+  if (/^\d{5}(\.\d+)?$/.test(s) && XLSX.SSF && XLSX.SSF.parse_date_code) {
+    const d = XLSX.SSF.parse_date_code(Number(s));
+    if (d) return d.y + '-' + pad(d.m) + '-' + pad(d.d);
+  }
+  return s;
+}
+
+function excelPartnerRole(p) {
+  if (p.isCustomer && p.isSupplier) return 'Cả hai';
+  if (p.isCustomer) return 'Khách hàng';
+  if (p.isSupplier) return 'Nhà cung cấp';
+  return '';
+}
+
+function excelMethodText(m) {
+  if (m === 'bank') return 'Ngân hàng';
+  if (m === 'advance') return 'Tạm ứng';
+  if (m === 'expense') return 'Chi phí';
+  return 'Tiền mặt';
+}
+
+function excelFindByCodeOrName(list, code, name) {
+  const c = String(code || '').trim().toLowerCase();
+  if (c) {
+    const hit = (list || []).find(x => String(x.code || '').trim().toLowerCase() === c);
+    if (hit) return hit;
+  }
+  const n = String(name || '').trim().toLowerCase();
+  if (n) return (list || []).find(x => String(x.name || '').trim().toLowerCase() === n);
+  return null;
+}
+
+function buildExportWorkbook() {
+  const wb = XLSX.utils.book_new();
+  const ledger = buildWavgLedger();
+  const exportDocs = (db.docs || []).filter(d => d.type === 'export');
+  const importDocs = (db.docs || []).filter(d => d.type === 'import');
+  const revenue = exportDocs.reduce((s, d) => s + docTotal(d), 0);
+  const cogs = exportDocs.reduce((s, d) => s + getSaleCost(d, ledger), 0);
+  const cashBalance = (Number(db.openingCash) || 0) + (db.cash || []).reduce((s, c) => s + (c.type === 'in' ? Number(c.amount) || 0 : -(Number(c.amount) || 0)), 0);
+  const bankBalance = (db.bankAccounts || []).reduce((s, a) => s + (Number(a.opening) || 0) + (db.cash || []).filter(c => c.method === 'bank' && c.bankAccountId === a.id).reduce((x, c) => x + (c.type === 'in' ? Number(c.amount) || 0 : -(Number(c.amount) || 0)), 0), 0);
+  const productStockValue = (db.products || []).reduce((s, p) => s + stockOf(p.id) * (Number(p.cost) || 0), 0);
+
+  excelAddSheet(wb, 'Tong hop', [
+    ['Chỉ tiêu', 'Giá trị'],
+    ['Ngày xuất', toISO(new Date())],
+    ['Doanh thu theo phiếu bán', revenue],
+    ['Giá vốn theo phiếu bán', cogs],
+    ['Lợi nhuận gộp', revenue - cogs],
+    ['Tiền mặt hiện tại', cashBalance],
+    ['Tiền gửi ngân hàng hiện tại', bankBalance],
+    ['Giá trị tồn kho thành phẩm', productStockValue],
+    ['Giá trị tồn kho NVL', materialValue()],
+    ['Số đối tác', (db.partners || []).length],
+    ['Số nhân viên', (db.employees || []).length],
+    ['Số phiếu bán', exportDocs.length],
+    ['Số phiếu nhập', importDocs.length],
+    ['Số giao dịch tiền', (db.cash || []).length]
+  ]);
+
+  excelAddSheet(wb, 'Doi tac', [
+    ['Mã', 'Tên', 'Loại', 'MST', 'Điện thoại', 'Email', 'Địa chỉ', 'Nhóm', 'Công nợ (ngày)', 'Hạn mức nợ', 'Ghi chú'],
+    ...(db.partners || []).map(p => [p.code || '', p.name || '', excelPartnerRole(p), p.taxCode || '', p.phone || '', p.email || '', p.address || '', p.group || '', Number(p.creditDays) || 0, Number(p.maxDebt) || 0, p.note || ''])
+  ]);
+
+  excelAddSheet(wb, 'Nhan vien', [
+    ['Mã', 'Tên', 'Chức vụ', 'Bộ phận', 'Điện thoại', 'Email', 'Địa chỉ', 'Ngày vào', 'Ghi chú'],
+    ...(db.employees || []).map(e => [e.code || '', e.name || '', e.position || '', e.department || '', e.phone || '', e.email || '', e.address || '', e.startDate || '', e.note || ''])
+  ]);
+
+  excelAddSheet(wb, 'Hang hoa', [
+    ['Mã', 'Tên', 'ĐVT', 'Giá vốn', 'Giá bán', 'Tồn tối thiểu', 'Tồn đầu kỳ', 'Giá vốn đầu kỳ'],
+    ...(db.products || []).map(p => [p.code || '', p.name || '', p.unit || '', Number(p.cost) || 0, Number(p.price) || 0, Number(p.minStock) || 0, Number(p.opening) || 0, p.openingCost != null ? Number(p.openingCost) : (Number(p.cost) || 0)])
+  ]);
+
+  excelAddSheet(wb, 'Nguyen vat lieu', [
+    ['Mã', 'Tên', 'ĐVT', 'Giá vốn', 'Tồn tối thiểu', 'Tồn đầu kỳ', 'Giá vốn đầu kỳ'],
+    ...(db.materials || []).map(m => [m.code || '', m.name || '', m.unit || '', Number(m.cost) || 0, Number(m.minStock) || 0, Number(m.opening) || 0, m.openingCost != null ? Number(m.openingCost) : (Number(m.cost) || 0)])
+  ]);
+
+  const bomRows = [];
+  (db.boms || []).forEach(b => {
+    const p = (db.products || []).find(x => x.id === b.productId);
+    (b.lines || []).forEach(l => {
+      const m = (db.materials || []).find(x => x.id === l.materialId);
+      bomRows.push([p ? p.code : '', p ? p.name : '', m ? m.code : '', m ? m.name : '', Number(l.qty) || 0]);
+    });
+  });
+  excelAddSheet(wb, 'Dinh muc', [['Mã thành phẩm', 'Tên thành phẩm', 'Mã NVL', 'Tên NVL', 'Số lượng'], ...bomRows]);
+
+  excelAddSheet(wb, 'Phieu ban', [
+    ['Mã phiếu', 'Ngày', 'Khách hàng', 'Tổng tiền', 'Đã thanh toán', 'Hình thức', 'Tài khoản NH', 'Đơn hàng', 'Hợp đồng', 'Ghi chú'],
+    ...exportDocs.map(d => [d.code || '', d.date || '', d.partner || '', docTotal(d), d.paid ? 'Có' : 'Không', excelMethodText(d.method), d.method === 'bank' ? bankAccountLabel(getBankAccount(d.bankAccountId), true) : '', d.order || '', d.contract || '', d.note || ''])
+  ]);
+
+  const saleLines = [];
+  exportDocs.forEach(d => (d.lines || []).forEach(l => {
+    const p = (db.products || []).find(x => x.id === l.productId);
+    saleLines.push([d.code || '', p ? p.code : '', p ? p.name : '', Number(l.qty) || 0, Number(l.price) || 0, Number(l.cost) || 0, (Number(l.qty) || 0) * (Number(l.price) || 0)]);
+  }));
+  excelAddSheet(wb, 'Chi tiet ban', [['Mã phiếu', 'Mã hàng', 'Tên hàng', 'SL', 'Đơn giá', 'Giá vốn', 'Thành tiền'], ...saleLines]);
+
+  excelAddSheet(wb, 'Phieu nhap', [
+    ['Mã phiếu', 'Ngày', 'Nhà cung cấp', 'Tổng tiền', 'Đã thanh toán', 'Hình thức', 'Tài khoản NH', 'Ghi chú'],
+    ...importDocs.map(d => [d.code || '', d.date || '', d.partner || '', docTotal(d), d.paid ? 'Có' : 'Không', excelMethodText(d.method), d.method === 'bank' ? bankAccountLabel(getBankAccount(d.bankAccountId), true) : '', d.note || ''])
+  ]);
+
+  const importLines = [];
+  importDocs.forEach(d => (d.lines || []).forEach(l => {
+    const p = (db.products || []).find(x => x.id === l.productId);
+    importLines.push([d.code || '', p ? p.code : '', p ? p.name : '', Number(l.qty) || 0, Number(l.price) || 0, (Number(l.qty) || 0) * (Number(l.price) || 0)]);
+  }));
+  excelAddSheet(wb, 'Chi tiet nhap', [['Mã phiếu', 'Mã hàng', 'Tên hàng', 'SL', 'Đơn giá', 'Thành tiền'], ...importLines]);
+
+  excelAddSheet(wb, 'Thu chi', [
+    ['Mã', 'Ngày', 'Loại', 'Nhóm', 'Đối tượng', 'Hình thức', 'Tài khoản NH', 'Số tiền', 'Ghi chú', 'Chứng từ'],
+    ...(db.cash || []).map(c => [c.code || '', c.date || '', c.type === 'in' ? 'Thu' : 'Chi', c.category || '', c.partner || '', excelMethodText(c.method), c.method === 'bank' ? bankAccountLabel(getBankAccount(c.bankAccountId), true) : '', Number(c.amount) || 0, c.note || '', c.ref || ''])
+  ]);
+
+  excelAddSheet(wb, 'Chi phi', [
+    ['Mã', 'Ngày', 'Hạng mục', 'Đối tượng', 'Số tiền', 'Đã thanh toán', 'Hình thức', 'Tài khoản NH', 'Phân loại', 'Ghi chú', 'Chứng từ tạm ứng'],
+    ...(db.expenses || []).map(e => {
+      const kind = expenseCostKind(e);
+      const kindLabel = kind === 'labor' ? 'Nhân công' : kind === 'overhead' ? 'Sản xuất chung' : kind === 'selling' ? 'Bán hàng' : 'Quản lý';
+      return [e.code || '', e.date || '', e.category || '', e.partner || '', Number(e.amount) || 0, e.paid ? 'Có' : 'Không', excelMethodText(e.method), e.method === 'bank' ? bankAccountLabel(getBankAccount(e.bankAccountId), true) : '', kindLabel, e.note || '', e.advanceCode || ''];
+    })
+  ]);
+
+  excelAddSheet(wb, 'Nhap NVL', [
+    ['Mã phiếu', 'Ngày', 'Nhà cung cấp', 'Tổng tiền', 'Đã thanh toán', 'Hình thức', 'Tài khoản NH', 'Ghi chú'],
+    ...(db.materialReceipts || []).map(r => [r.code || '', r.date || '', r.partner || '', Number(r.total) || 0, r.paid ? 'Có' : 'Không', excelMethodText(r.method), r.method === 'bank' ? bankAccountLabel(getBankAccount(r.bankAccountId), true) : '', r.note || ''])
+  ]);
+
+  const materialLines = [];
+  (db.materialReceipts || []).forEach(r => (r.lines || []).forEach(l => {
+    const m = (db.materials || []).find(x => x.id === l.materialId);
+    materialLines.push([r.code || '', m ? m.code : '', m ? m.name : '', Number(l.qty) || 0, Number(l.price) || 0, (Number(l.qty) || 0) * (Number(l.price) || 0)]);
+  }));
+  excelAddSheet(wb, 'Chi tiet NVL', [['Mã phiếu', 'Mã NVL', 'Tên NVL', 'SL', 'Đơn giá', 'Thành tiền'], ...materialLines]);
+
+  excelAddSheet(wb, 'San xuat', [
+    ['Mã lệnh', 'Ngày', 'Mã thành phẩm', 'Tên thành phẩm', 'SL sản xuất', 'SL hoàn thành', 'Chi phí NVL', 'Chi phí nhân công', 'Tổng chi phí', 'Giá thành/đơn vị', 'Đơn vị nhận/gia công', 'Đơn hàng', 'Hợp đồng', 'Ghi chú'],
+    ...(db.productions || []).map(o => {
+      const p = (db.products || []).find(x => x.id === o.productId);
+      return [o.code || '', o.date || '', p ? p.code : '', p ? p.name : '', Number(o.qty) || 0, completedQtyOf(o), Number(o.materialCost) || 0, Number(o.laborCost) || 0, Number(o.totalCost) || 0, Number(o.unitCost) || 0, o.partner || '', o.order || '', o.contract || '', o.note || ''];
+    })
+  ]);
+
+  const productionLines = [];
+  (db.productions || []).forEach(o => (o.lines || []).forEach(l => {
+    const m = (db.materials || []).find(x => x.id === l.materialId);
+    productionLines.push([o.code || '', m ? m.code : '', m ? m.name : '', Number(l.qty) || 0, Number(l.cost) || 0, (Number(l.qty) || 0) * (Number(l.cost) || 0)]);
+  }));
+  excelAddSheet(wb, 'Chi tiet SX', [['Mã lệnh', 'Mã NVL', 'Tên NVL', 'SL', 'Đơn giá', 'Thành tiền'], ...productionLines]);
+
+  excelAddSheet(wb, 'Tam ung', [
+    ['Mã', 'Ngày', 'Nhân viên', 'Loại', 'Hạng mục', 'Số tiền', 'Hình thức', 'Ghi chú'],
+    ...(db.advances || []).map(a => [a.code || '', a.date || '', a.employee || '', a.type === 'advance' ? 'Tạm ứng' : 'Hoàn ứng', a.category || '', Number(a.amount) || 0, excelMethodText(a.method), a.note || ''])
+  ]);
+
+  const productIn = {};
+  const productOut = {};
+  (db.docs || []).forEach(d => (d.lines || []).forEach(l => {
+    if (!l.productId) return;
+    if (d.type === 'import') productIn[l.productId] = (productIn[l.productId] || 0) + (Number(l.qty) || 0);
+    else if (d.type === 'export') productOut[l.productId] = (productOut[l.productId] || 0) + (Number(l.qty) || 0);
+  }));
+  (db.productions || []).forEach(o => {
+    if (!o.productId || o.importDocId) return;
+    productIn[o.productId] = (productIn[o.productId] || 0) + completedQtyOf(o);
+  });
+  const materialIn = {};
+  const materialOut = {};
+  (db.materialReceipts || []).forEach(r => (r.lines || []).forEach(l => {
+    if (l.materialId) materialIn[l.materialId] = (materialIn[l.materialId] || 0) + (Number(l.qty) || 0);
+  }));
+  (db.productions || []).forEach(o => (o.lines || []).forEach(l => {
+    if (l.materialId) materialOut[l.materialId] = (materialOut[l.materialId] || 0) + (Number(l.qty) || 0);
+  }));
+  const stockRows = [];
+  (db.products || []).forEach(p => {
+    const closing = stockOf(p.id);
+    stockRows.push(['Thành phẩm', p.code || '', p.name || '', p.unit || '', Number(p.opening) || 0, productIn[p.id] || 0, productOut[p.id] || 0, closing, Number(p.cost) || 0, closing * (Number(p.cost) || 0)]);
+  });
+  (db.materials || []).forEach(m => {
+    const closing = materialStock(m.id);
+    stockRows.push(['Nguyên vật liệu', m.code || '', m.name || '', m.unit || '', Number(m.opening) || 0, materialIn[m.id] || 0, materialOut[m.id] || 0, closing, Number(m.cost) || 0, closing * (Number(m.cost) || 0)]);
+  });
+  excelAddSheet(wb, 'Ton kho', [['Loại', 'Mã', 'Tên', 'ĐVT', 'Tồn đầu', 'Nhập', 'Xuất', 'Tồn cuối', 'Đơn giá', 'Giá trị'], ...stockRows]);
+
+  excelAddSheet(wb, 'Ngan hang', [
+    ['Tên ngân hàng', 'Số tài khoản', 'Số dư đầu kỳ', 'Số dư hiện tại'],
+    ...(db.bankAccounts || []).map(a => {
+      const current = (Number(a.opening) || 0) + (db.cash || []).filter(c => c.method === 'bank' && c.bankAccountId === a.id).reduce((s, c) => s + (c.type === 'in' ? Number(c.amount) || 0 : -(Number(c.amount) || 0)), 0);
+      return [a.bankName || '', a.accountNo || '', Number(a.opening) || 0, current];
+    })
+  ]);
+
+  const openingRows = [['Loại', 'Mã', 'Tên', 'Số tiền', 'Ghi chú']];
+  openingRows.push(['Tiền mặt', '', '', Number(db.openingCash) || 0, '']);
+  (db.bankAccounts || []).forEach(a => openingRows.push(['Ngân hàng', a.accountNo || '', a.bankName || '', Number(a.opening) || 0, '']));
+  (db.openingReceivables || []).forEach(d => {
+    const p = d.partnerId ? getPartner(d.partnerId) : findPartnerByName(d.name);
+    openingRows.push(['Công nợ KH', p ? p.code : '', p ? p.name : (d.name || ''), Number(d.amount) || 0, d.note || '']);
+  });
+  (db.openingPayables || []).forEach(d => {
+    const p = d.partnerId ? getPartner(d.partnerId) : findPartnerByName(d.name);
+    openingRows.push(['Công nợ NCC', p ? p.code : '', p ? p.name : (d.name || ''), Number(d.amount) || 0, d.note || '']);
+  });
+  (db.openingEmployees || []).forEach(d => {
+    const e = d.employeeId ? getEmployee(d.employeeId) : (db.employees || []).find(x => x.name === d.name);
+    openingRows.push(['Tạm ứng nhân viên', e ? e.code : '', e ? e.name : (d.name || ''), Number(d.amount) || 0, d.note || '']);
+  });
+  (db.openingWip || []).forEach(w => {
+    const p = w.productId ? (db.products || []).find(x => x.id === w.productId) : null;
+    openingRows.push(['Dở dang', p ? p.code : '', p ? p.name : '', Number(w.value) || 0, w.note || '']);
+  });
+  excelAddSheet(wb, 'So du dau ky', openingRows);
+
+  return wb;
+}
+
+function exportExcel() {
+  if (!excelReady()) return;
+  try {
+    XLSX.writeFile(buildExportWorkbook(), 'so-ke-toan-' + toISO(new Date()) + '.xlsx');
+    toast('Đã xuất Excel');
+  } catch (e) {
+    toast('Không xuất được Excel: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+function buildImportTemplateWorkbook() {
+  const wb = XLSX.utils.book_new();
+  excelAddSheet(wb, 'Huong dan', [
+    ['HƯỚNG DẪN NHẬP EXCEL'],
+    ['1. Điền dữ liệu vào các sheet: Doi tac, Nhan vien, Hang hoa, Nguyen vat lieu, Dinh muc, Ngan hang, So du dau ky.'],
+    ['2. Chỉ nhập sheet cần dùng; sheet để trống sẽ bỏ qua.'],
+    ['3. Mã là duy nhất. Nếu mã đã có, app cập nhật dòng đó; nếu chưa có, app tạo mới.'],
+    ['4. Số tiền/số lượng nhập dạng số, không cần dấu phân cách. Ví dụ: 1500000.'],
+    ['5. Cột Loại ở sheet Doi tac: Khách hàng / Nhà cung cấp / Cả hai.'],
+    ['6. Sheet So du dau ky: Loại = Tiền mặt / Công nợ KH / Công nợ NCC / Tạm ứng nhân viên / Dở dang.'],
+    ['7. Với Công nợ KH/NCC, Mã là mã đối tác đã có trong sheet Doi tac.'],
+    ['8. Với Tạm ứng nhân viên, Mã là mã nhân viên đã có trong sheet Nhan vien.'],
+    ['9. Với Dở dang, Mã là mã thành phẩm đã có trong sheet Hang hoa.'],
+    ['10. Ngân hàng nhập ở sheet Ngan hang; sheet này thay thế danh sách tài khoản ngân hàng hiện có.'],
+    ['11. Trước khi nhập, app tự tải bản sao lưu JSON.'],
+    ['12. Nếu đang có dữ liệu mẫu, vào Dữ liệu & cài đặt → Xóa toàn bộ trước khi nhập lần đầu.'],
+    ['13. Sheet Vi du chỉ để tham khảo; app bỏ qua sheet này.']
+  ]);
+
+  excelAddSheet(wb, 'Doi tac', [['Mã', 'Tên', 'Loại', 'MST', 'Điện thoại', 'Email', 'Địa chỉ', 'Nhóm', 'Công nợ (ngày)', 'Hạn mức nợ', 'Ghi chú']]);
+  excelAddSheet(wb, 'Nhan vien', [['Mã', 'Tên', 'Chức vụ', 'Bộ phận', 'Điện thoại', 'Email', 'Địa chỉ', 'Ngày vào', 'Ghi chú']]);
+  excelAddSheet(wb, 'Hang hoa', [['Mã', 'Tên', 'ĐVT', 'Giá vốn', 'Giá bán', 'Tồn tối thiểu', 'Tồn đầu kỳ', 'Giá vốn đầu kỳ']]);
+  excelAddSheet(wb, 'Nguyen vat lieu', [['Mã', 'Tên', 'ĐVT', 'Giá vốn', 'Tồn tối thiểu', 'Tồn đầu kỳ', 'Giá vốn đầu kỳ']]);
+  excelAddSheet(wb, 'Dinh muc', [['Mã thành phẩm', 'Mã NVL', 'Số lượng']]);
+  excelAddSheet(wb, 'Ngan hang', [['Tên ngân hàng', 'Số tài khoản', 'Số dư đầu kỳ']]);
+  excelAddSheet(wb, 'So du dau ky', [['Loại', 'Mã', 'Tên', 'Số tiền', 'Ghi chú']]);
+
+  excelAddSheet(wb, 'Vi du', [
+    ['Ví dụ sheet Doi tac'],
+    ['Mã', 'Tên', 'Loại', 'MST', 'Điện thoại', 'Email', 'Địa chỉ', 'Nhóm', 'Công nợ (ngày)', 'Hạn mức nợ', 'Ghi chú'],
+    ['KH001', 'Công ty Khách Hàng A', 'Khách hàng', '0312345678', '0901234567', 'a@congty.vn', '123 Nguyễn Văn Cừ, TP.HCM', 'Đại lý', 30, 100000000, ''],
+    ['NCC001', 'Công ty Nhà Cung Cấp B', 'Nhà cung cấp', '0309876543', '0912345678', 'b@congty.vn', '45 Lê Văn Sỹ, TP.HCM', 'Bao bì', 15, 50000000, ''],
+    [],
+    ['Ví dụ sheet Nhan vien'],
+    ['Mã', 'Tên', 'Chức vụ', 'Bộ phận', 'Điện thoại', 'Email', 'Địa chỉ', 'Ngày vào', 'Ghi chú'],
+    ['NV001', 'Nguyễn Văn An', 'Kế toán', 'Kế toán', '0901234567', 'an@congty.vn', '', '2024-01-01', ''],
+    [],
+    ['Ví dụ sheet Hang hoa'],
+    ['Mã', 'Tên', 'ĐVT', 'Giá vốn', 'Giá bán', 'Tồn tối thiểu', 'Tồn đầu kỳ', 'Giá vốn đầu kỳ'],
+    ['SP001', 'Sản phẩm A', 'Thùng', 150000, 200000, 10, 100, 150000],
+    [],
+    ['Ví dụ sheet Nguyen vat lieu'],
+    ['Mã', 'Tên', 'ĐVT', 'Giá vốn', 'Tồn tối thiểu', 'Tồn đầu kỳ', 'Giá vốn đầu kỳ'],
+    ['NVL001', 'Nguyên liệu A', 'kg', 50000, 20, 300, 50000],
+    [],
+    ['Ví dụ sheet Dinh muc'],
+    ['Mã thành phẩm', 'Mã NVL', 'Số lượng'],
+    ['SP001', 'NVL001', 2],
+    [],
+    ['Ví dụ sheet Ngan hang'],
+    ['Tên ngân hàng', 'Số tài khoản', 'Số dư đầu kỳ'],
+    ['Vietcombank', '0071000123456', 50000000],
+    [],
+    ['Ví dụ sheet So du dau ky'],
+    ['Loại', 'Mã', 'Tên', 'Số tiền', 'Ghi chú'],
+    ['Tiền mặt', '', '', 20000000, ''],
+    ['Công nợ KH', 'KH001', 'Công ty Khách Hàng A', 15000000, ''],
+    ['Công nợ NCC', 'NCC001', 'Công ty Nhà Cung Cấp B', 8000000, ''],
+    ['Tạm ứng nhân viên', 'NV001', 'Nguyễn Văn An', 2000000, '']
+  ]);
+
+  return wb;
+}
+
+function downloadExcelTemplate() {
+  if (!excelReady()) return;
+  try {
+    XLSX.writeFile(buildImportTemplateWorkbook(), 'mau-nhap-so-ke-toan.xlsx');
+    toast('Đã tải file mẫu Excel');
+  } catch (e) {
+    toast('Không tạo được file mẫu: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+function importExcelFile(e) {
+  const file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (!excelReady()) { e.target.value = ''; return; }
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array', cellDates: true });
+      applyExcelImport(wb);
+    } catch (err) {
+      toast('Không đọc được file Excel: ' + (err && err.message ? err.message : err), 'error');
+    } finally {
+      e.target.value = '';
+    }
+  };
+  reader.onerror = () => { toast('Không đọc được file Excel', 'error'); e.target.value = ''; };
+  reader.readAsArrayBuffer(file);
+}
+
+function applyExcelImport(wb) {
+  const sheetNames = ['Doi tac', 'Nhan vien', 'Hang hoa', 'Nguyen vat lieu', 'Dinh muc', 'Ngan hang', 'So du dau ky'];
+  if (!sheetNames.some(n => excelFindSheet(wb, n))) {
+    alert('File không đúng mẫu. Hãy bấm "Tải file mẫu nhập" để lấy file đúng.');
+    return;
+  }
+
+  const next = JSON.parse(JSON.stringify(db));
+  ['partners', 'employees', 'products', 'materials', 'boms', 'bankAccounts', 'openingReceivables', 'openingPayables', 'openingEmployees', 'openingWip', 'cash', 'docs', 'productions', 'materialReceipts', 'expenses'].forEach(k => { if (!Array.isArray(next[k])) next[k] = []; });
+  if (!next.openingOthers || typeof next.openingOthers !== 'object') next.openingOthers = defaultOpeningOthers();
+  const errors = [];
+  const counts = {
+    partnersNew: 0, partnersUpdated: 0,
+    employeesNew: 0, employeesUpdated: 0,
+    productsNew: 0, productsUpdated: 0,
+    materialsNew: 0, materialsUpdated: 0,
+    bomLines: 0, banksNew: 0, banksUpdated: 0, openings: 0
+  };
+  const seen = { partner: {}, employee: {}, product: {}, material: {} };
+  const addError = (sheet, i, msg) => errors.push(sheet + ' dòng ' + (i + 2) + ': ' + msg);
+
+  const partnerMap = {};
+  (next.partners || []).forEach(p => { if (p.code) partnerMap[String(p.code).trim().toLowerCase()] = p; });
+  excelReadRows(wb, 'Doi tac').forEach((row, i) => {
+    const code = excelText(row, XL.code);
+    const name = excelText(row, XL.name);
+    if (!code && !name) return;
+    if (!code) { addError('Doi tac', i, 'thiếu Mã'); return; }
+    if (!name) { addError('Doi tac', i, 'thiếu Tên'); return; }
+    const key = code.toLowerCase();
+    if (seen.partner[key]) { addError('Doi tac', i, 'Mã bị trùng trong file'); return; }
+    seen.partner[key] = true;
+    let p = partnerMap[key];
+    const isNew = !p;
+    if (isNew) {
+      p = { id: uid('p'), code: code, name: name, orgType: 'org', isCustomer: true, isSupplier: true, banks: [], inactive: false, note: '' };
+      next.partners.push(p);
+      partnerMap[key] = p;
+    }
+    p.code = code;
+    p.name = name;
+    const roleRaw = excelText(row, XL.type);
+    if (roleRaw) {
+      const role = excelNormalizeHeader(roleRaw);
+      if (/cahai|both|khncc|khachhangvanhacungcap/.test(role)) { p.isCustomer = true; p.isSupplier = true; }
+      else if (/nhacungcap|ncc|supplier/.test(role)) { p.isCustomer = false; p.isSupplier = true; }
+      else if (/khachhang|kh|customer/.test(role)) { p.isCustomer = true; p.isSupplier = false; }
+      else addError('Doi tac', i, 'Loại "' + roleRaw + '" không hợp lệ (dùng Khách hàng / Nhà cung cấp / Cả hai)');
+    }
+    const taxCode = excelText(row, XL.taxCode); if (taxCode) p.taxCode = taxCode;
+    const phone = excelText(row, XL.phone); if (phone) p.phone = phone;
+    const email = excelText(row, XL.email); if (email) p.email = email;
+    const address = excelText(row, XL.address); if (address) p.address = address;
+    const group = excelText(row, XL.group); if (group) p.group = group;
+    const note = excelText(row, XL.note); if (note) p.note = note;
+    const creditDays = excelNum(row, XL.creditDays); if (creditDays != null) p.creditDays = Math.max(0, creditDays);
+    const maxDebt = excelNum(row, XL.maxDebt); if (maxDebt != null) p.maxDebt = Math.max(0, maxDebt);
+    Object.assign(p, normalizePartner(p));
+    if (isNew) counts.partnersNew++; else counts.partnersUpdated++;
+  });
+
+  const employeeMap = {};
+  (next.employees || []).forEach(emp => { if (emp.code) employeeMap[String(emp.code).trim().toLowerCase()] = emp; });
+  excelReadRows(wb, 'Nhan vien').forEach((row, i) => {
+    const code = excelText(row, XL.code);
+    const name = excelText(row, XL.name);
+    if (!code && !name) return;
+    if (!code) { addError('Nhan vien', i, 'thiếu Mã'); return; }
+    if (!name) { addError('Nhan vien', i, 'thiếu Tên'); return; }
+    const key = code.toLowerCase();
+    if (seen.employee[key]) { addError('Nhan vien', i, 'Mã bị trùng trong file'); return; }
+    seen.employee[key] = true;
+    let emp = employeeMap[key];
+    const isNew = !emp;
+    if (isNew) {
+      emp = { id: uid('e'), code: code, name: name, position: '', department: '', phone: '', email: '', address: '', idNumber: '', startDate: '', note: '', inactive: false };
+      next.employees.push(emp);
+      employeeMap[key] = emp;
+    }
+    emp.code = code;
+    emp.name = name;
+    const position = excelText(row, XL.position); if (position) emp.position = position;
+    const department = excelText(row, XL.department); if (department) emp.department = department;
+    const phone = excelText(row, XL.phone); if (phone) emp.phone = phone;
+    const email = excelText(row, XL.email); if (email) emp.email = email;
+    const address = excelText(row, XL.address); if (address) emp.address = address;
+    const startDate = excelDateText(row, XL.startDate); if (startDate) emp.startDate = startDate;
+    const note = excelText(row, XL.note); if (note) emp.note = note;
+    if (isNew) counts.employeesNew++; else counts.employeesUpdated++;
+  });
+
+  const productMap = {};
+  (next.products || []).forEach(p => { if (p.code) productMap[String(p.code).trim().toLowerCase()] = p; });
+  excelReadRows(wb, 'Hang hoa').forEach((row, i) => {
+    const code = excelText(row, XL.code);
+    const name = excelText(row, XL.name);
+    if (!code && !name) return;
+    if (!code) { addError('Hang hoa', i, 'thiếu Mã'); return; }
+    if (!name) { addError('Hang hoa', i, 'thiếu Tên'); return; }
+    const key = code.toLowerCase();
+    if (seen.product[key]) { addError('Hang hoa', i, 'Mã bị trùng trong file'); return; }
+    seen.product[key] = true;
+    let p = productMap[key];
+    const isNew = !p;
+    if (isNew) {
+      p = { id: uid('p'), code: code, name: name, unit: 'Cái', cost: 0, price: 0, minStock: 0, opening: 0, openingCost: null };
+      next.products.push(p);
+      productMap[key] = p;
+    }
+    p.code = code;
+    p.name = name;
+    const unit = excelText(row, XL.unit); if (unit) p.unit = unit;
+    const cost = excelNum(row, XL.cost); if (cost != null) p.cost = Math.max(0, cost);
+    const price = excelNum(row, XL.price); if (price != null) p.price = Math.max(0, price);
+    const minStock = excelNum(row, XL.minStock); if (minStock != null) p.minStock = Math.max(0, minStock);
+    const opening = excelNum(row, XL.opening); if (opening != null) p.opening = Math.max(0, opening);
+    const openingCost = excelNum(row, XL.openingCost); if (openingCost != null) p.openingCost = Math.max(0, openingCost);
+    if (isNew) counts.productsNew++; else counts.productsUpdated++;
+  });
+
+  const materialMap = {};
+  (next.materials || []).forEach(m => { if (m.code) materialMap[String(m.code).trim().toLowerCase()] = m; });
+  excelReadRows(wb, 'Nguyen vat lieu').forEach((row, i) => {
+    const code = excelText(row, XL.code);
+    const name = excelText(row, XL.name);
+    if (!code && !name) return;
+    if (!code) { addError('Nguyen vat lieu', i, 'thiếu Mã'); return; }
+    if (!name) { addError('Nguyen vat lieu', i, 'thiếu Tên'); return; }
+    const key = code.toLowerCase();
+    if (seen.material[key]) { addError('Nguyen vat lieu', i, 'Mã bị trùng trong file'); return; }
+    seen.material[key] = true;
+    let m = materialMap[key];
+    const isNew = !m;
+    if (isNew) {
+      m = { id: uid('m'), code: code, name: name, unit: 'kg', cost: 0, minStock: 0, opening: 0, openingCost: null };
+      next.materials.push(m);
+      materialMap[key] = m;
+    }
+    m.code = code;
+    m.name = name;
+    const unit = excelText(row, XL.unit); if (unit) m.unit = unit;
+    const cost = excelNum(row, XL.cost); if (cost != null) m.cost = Math.max(0, cost);
+    const minStock = excelNum(row, XL.minStock); if (minStock != null) m.minStock = Math.max(0, minStock);
+    const opening = excelNum(row, XL.opening); if (opening != null) m.opening = Math.max(0, opening);
+    const openingCost = excelNum(row, XL.openingCost); if (openingCost != null) m.openingCost = Math.max(0, openingCost);
+    if (isNew) counts.materialsNew++; else counts.materialsUpdated++;
+  });
+
+  const bomPlan = {};
+  excelReadRows(wb, 'Dinh muc').forEach((row, i) => {
+    const productCode = excelText(row, XL.productCode);
+    const materialCode = excelText(row, XL.materialCode);
+    const qty = excelNum(row, XL.qty);
+    if (!productCode && !materialCode && qty == null) return;
+    if (!productCode) { addError('Dinh muc', i, 'thiếu Mã thành phẩm'); return; }
+    if (!materialCode) { addError('Dinh muc', i, 'thiếu Mã NVL'); return; }
+    if (qty == null || qty <= 0) { addError('Dinh muc', i, 'Số lượng phải lớn hơn 0'); return; }
+    const p = productMap[productCode.toLowerCase()];
+    const m = materialMap[materialCode.toLowerCase()];
+    if (!p) { addError('Dinh muc', i, 'không tìm thấy thành phẩm ' + productCode); return; }
+    if (!m) { addError('Dinh muc', i, 'không tìm thấy NVL ' + materialCode); return; }
+    if (!bomPlan[p.id]) bomPlan[p.id] = { productId: p.id, lines: [] };
+    const line = bomPlan[p.id].lines.find(x => x.materialId === m.id);
+    if (line) line.qty += qty; else bomPlan[p.id].lines.push({ materialId: m.id, qty: qty });
+  });
+  Object.keys(bomPlan).forEach(pid => {
+    const existing = (next.boms || []).find(b => b.productId === pid);
+    if (existing) existing.lines = bomPlan[pid].lines;
+    else next.boms.push(bomPlan[pid]);
+    counts.bomLines += bomPlan[pid].lines.length;
+  });
+
+  const bankRows = excelReadRows(wb, 'Ngan hang');
+  if (bankRows.length) {
+    const oldByNo = {};
+    (next.bankAccounts || []).forEach(a => { if (a.accountNo) oldByNo[String(a.accountNo).trim()] = a; });
+    const importedBanks = [];
+    bankRows.forEach((row, i) => {
+      const bankName = excelText(row, XL.bankName);
+      const accountNo = excelText(row, XL.accountNo);
+      const opening = excelNum(row, XL.openingBalance);
+      if (!bankName && !accountNo && opening == null) return;
+      if (!bankName) { addError('Ngan hang', i, 'thiếu Tên ngân hàng'); return; }
+      if (!accountNo) { addError('Ngan hang', i, 'thiếu Số tài khoản'); return; }
+      if (opening != null && opening < 0) { addError('Ngan hang', i, 'Số dư đầu kỳ không hợp lệ'); return; }
+      const old = oldByNo[accountNo];
+      importedBanks.push({ id: old ? old.id : uid('ba'), bankName: bankName, accountNo: accountNo, opening: Math.max(0, opening || 0) });
+      if (old) counts.banksUpdated++; else counts.banksNew++;
+    });
+    if (importedBanks.length) next.bankAccounts = importedBanks;
+  }
+
+  const openingRows = excelReadRows(wb, 'So du dau ky');
+  if (openingRows.length && next.closedThrough) {
+    errors.push('Sổ đã chốt kỳ ' + formatMonthLabel(next.closedThrough) + '; mở kỳ trước khi nhập số dư đầu kỳ.');
+  }
+  let openingCash = null;
+  const openingAr = [];
+  const openingAp = [];
+  const openingEmp = [];
+  const openingWip = [];
+  openingRows.forEach((row, i) => {
+    const typeRaw = excelText(row, XL.type);
+    if (!typeRaw) return;
+    const type = excelNormalizeHeader(typeRaw);
+    const code = excelText(row, XL.code);
+    const name = excelText(row, XL.name);
+    const amount = excelNum(row, XL.amount);
+    const note = excelText(row, XL.note);
+    if (amount == null) { addError('So du dau ky', i, 'thiếu Số tiền'); return; }
+    if (amount < 0) { addError('So du dau ky', i, 'Số tiền không hợp lệ'); return; }
+    if (/tienmat|cash/.test(type)) {
+      openingCash = (openingCash || 0) + amount;
+      counts.openings++;
+      return;
+    }
+    if (/nganhang|bank/.test(type) || /tonkho|inventory/.test(type)) return;
+    if (/congnokh|phuthu|khachhang|^ar$/.test(type)) {
+      const p = excelFindByCodeOrName(next.partners, code, name);
+      if (!p) { addError('So du dau ky', i, 'không tìm thấy khách hàng ' + (code || name)); return; }
+      if (openingAr.some(x => x.partnerId === p.id)) { addError('So du dau ky', i, 'trùng khách hàng ' + p.code); return; }
+      openingAr.push({ name: p.name, partnerId: p.id, amount: amount, note: note });
+      counts.openings++;
+      return;
+    }
+    if (/congnoncc|phaitra|nhacungcap|^ap$/.test(type)) {
+      const p = excelFindByCodeOrName(next.partners, code, name);
+      if (!p) { addError('So du dau ky', i, 'không tìm thấy nhà cung cấp ' + (code || name)); return; }
+      if (openingAp.some(x => x.partnerId === p.id)) { addError('So du dau ky', i, 'trùng nhà cung cấp ' + p.code); return; }
+      openingAp.push({ name: p.name, partnerId: p.id, amount: amount, note: note });
+      counts.openings++;
+      return;
+    }
+    if (/tamung|nhanvien|employee/.test(type)) {
+      const emp = excelFindByCodeOrName(next.employees, code, name);
+      if (!emp) { addError('So du dau ky', i, 'không tìm thấy nhân viên ' + (code || name)); return; }
+      if (openingEmp.some(x => x.employeeId === emp.id)) { addError('So du dau ky', i, 'trùng nhân viên ' + emp.code); return; }
+      openingEmp.push({ name: emp.name, employeeId: emp.id, amount: amount, note: note });
+      counts.openings++;
+      return;
+    }
+    if (/dodang|wip/.test(type)) {
+      const p = excelFindByCodeOrName(next.products, code, name);
+      if (!p) { addError('So du dau ky', i, 'không tìm thấy thành phẩm ' + (code || name)); return; }
+      openingWip.push({ productId: p.id, qty: 0, pct: 0, value: amount, note: note });
+      counts.openings++;
+      return;
+    }
+    addError('So du dau ky', i, 'Loại "' + typeRaw + '" không hợp lệ');
+  });
+  if (openingCash != null) next.openingCash = openingCash;
+  if (openingAr.length) next.openingReceivables = openingAr;
+  if (openingAp.length) next.openingPayables = openingAp;
+  if (openingEmp.length) next.openingEmployees = openingEmp;
+  if (openingWip.length) {
+    next.openingWip = openingWip;
+    if (next.openingOthers) next.openingOthers.wip = 0;
+  }
+
+  if (errors.length) {
+    alert('Không nhập được. Sửa các lỗi sau rồi thử lại:\n\n' + errors.slice(0, 20).join('\n') + (errors.length > 20 ? '\n... và ' + (errors.length - 20) + ' lỗi khác' : ''));
+    return;
+  }
+
+  const total = counts.partnersNew + counts.partnersUpdated + counts.employeesNew + counts.employeesUpdated + counts.productsNew + counts.productsUpdated + counts.materialsNew + counts.materialsUpdated + counts.bomLines + counts.banksNew + counts.banksUpdated + counts.openings;
+  if (!total) {
+    toast('Không có dòng dữ liệu nào để nhập.', 'warn');
+    return;
+  }
+
+  const lines = [];
+  if (counts.partnersNew || counts.partnersUpdated) lines.push('Đối tác: ' + counts.partnersNew + ' mới, ' + counts.partnersUpdated + ' cập nhật');
+  if (counts.employeesNew || counts.employeesUpdated) lines.push('Nhân viên: ' + counts.employeesNew + ' mới, ' + counts.employeesUpdated + ' cập nhật');
+  if (counts.productsNew || counts.productsUpdated) lines.push('Hàng hóa: ' + counts.productsNew + ' mới, ' + counts.productsUpdated + ' cập nhật');
+  if (counts.materialsNew || counts.materialsUpdated) lines.push('Nguyên vật liệu: ' + counts.materialsNew + ' mới, ' + counts.materialsUpdated + ' cập nhật');
+  if (counts.bomLines) lines.push('Định mức: ' + counts.bomLines + ' dòng');
+  if (counts.banksNew || counts.banksUpdated) lines.push('Ngân hàng: ' + counts.banksNew + ' mới, ' + counts.banksUpdated + ' cập nhật');
+  if (counts.openings) lines.push('Số dư đầu kỳ: ' + counts.openings + ' dòng');
+  if (!confirm('Sẽ nhập:\n- ' + lines.join('\n- ') + '\n\nApp sẽ tải bản sao lưu JSON trước khi ghi. Tiếp tục?')) return;
+
+  downloadJSON();
+  db = next;
+  ensureCalcRuns();
+  ensureOpeningData();
+  ensureBankAccounts();
+  ensureProductOpeningCosts();
+  ensureMaterialOpeningCosts();
+  syncExpenses();
+  ensureExpenseCategories();
+  syncProductionReceipts();
+  normalizeExpenseFlags();
+  recalculateOverheadAllocations();
+  ensureDirectoryRecords();
+  linkAllDirectoryRecords();
+  save();
+  renderAll();
+  toast('Đã nhập Excel');
+}
+
 function loadSample() {
   const also = [];
   if (cloud && cloud.ready) also.push('dữ liệu trên đám mây');
@@ -11756,6 +12523,9 @@ function handleAction(btn) {
     case 'save-opening-stock': saveOpeningStock(); break;
     case 'download-json': downloadJSON(); break;
     case 'restore-json-btn': $('#restoreFile').click(); break;
+    case 'export-excel': exportExcel(); break;
+    case 'download-excel-template': downloadExcelTemplate(); break;
+    case 'import-excel-btn': $('#importExcelFile').click(); break;
     case 'file-sync-folder': fileSyncPickFolder(); break;
     case 'file-sync-open': fileSyncPick(false); break;
     case 'file-sync-create': fileSyncPick(true); break;
@@ -12117,6 +12887,7 @@ function bindEvents() {
   $('#pnlFrom').addEventListener('change', renderPnl);
   $('#pnlTo').addEventListener('change', renderPnl);
   $('#restoreFile').addEventListener('change', restoreJSON);
+  $('#importExcelFile').addEventListener('change', importExcelFile);
   $('#docLinesBody').addEventListener('input', onLineInput);
   $('#docLinesBody').addEventListener('change', onLineChange);
   $('#docPaid').addEventListener('change', () => syncPaidMethod('docPaid', 'docMethod'));

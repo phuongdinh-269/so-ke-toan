@@ -132,6 +132,18 @@ Lưu ý: `so-ke-toan.vercel.app` hiện đang chạy **một bản khác** (giao
 - [ ] Đã đặt lịch tải bản sao lưu JSON.
 - [ ] Đã phân công người nhập liệu chính.
 
+## Nhập / xuất Excel
+
+Vào **Dữ liệu & cài đặt → Nhập / xuất Excel**:
+
+- **Xuất Excel**: tải một file `.xlsx` gồm nhiều sheet (đối tác, nhân viên, hàng hóa, NVL, định mức, phiếu bán/nhập, thu chi, chi phí, sản xuất, tạm ứng, tồn kho, ngân hàng, số dư đầu kỳ).
+- **Tải file mẫu nhập**: tải file mẫu đúng định dạng để điền danh mục và số dư đầu kỳ.
+- **Nhập từ Excel**: chọn file mẫu đã điền. App kiểm tra lỗi, hiện xem trước số dòng, tự tải bản sao lưu JSON rồi mới ghi.
+
+Hiện import hỗ trợ **danh mục + số dư đầu kỳ**. Nhập chứng từ bán/nhập/thu chi từ Excel là giai đoạn tiếp theo; cần file mẫu riêng vì mỗi phiếu có nhiều dòng hàng và thanh toán.
+
+Trước khi nhập lần đầu, hãy bấm **Xóa toàn bộ** để bỏ dữ liệu mẫu. Nếu mã đã tồn tại, app cập nhật dòng đó; mã mới sẽ được tạo mới.
+
 ## Lưu ý nghiệp vụ
 
 Đây là sổ kế toán **nội bộ**, chưa thay thế phần mềm hóa đơn điện tử/phần mềm kế toán theo quy định. Nên nhờ kế toán đối chiếu công thức, số dư và báo cáo trước khi dùng chính thức. Báo cáo in hiện chưa có tên công ty/địa chỉ/MST; nếu cần in chính thức, hãy bổ sung trước.
