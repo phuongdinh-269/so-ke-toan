@@ -755,12 +755,12 @@ input.open-input[type=number]{border-radius:10px;height:28px}
 .auth-error{display:none;margin-top:12px;background:#fdecea;border:1px solid #f5c6c2;color:#b23b32;border-radius:9px;padding:9px 11px;font-size:12px}
 .auth-error.show{display:block}
 .auth-foot{margin-top:14px;font-size:11.5px;color:#a08c7f;text-align:center}
-#syncBanner{position:fixed;top:74px;right:18px;z-index:300;max-width:360px;background:#fff9ef;border:1px solid #ecd9b8;border-left:4px solid #e8a33d;border-radius:12px;box-shadow:0 14px 30px rgba(80,50,25,.2);padding:12px 14px;font-size:12.5px;color:#5b4a33}
-#syncBanner[hidden]{display:none}
-#syncBanner strong{display:block;margin-bottom:4px}
-#syncBanner .sync-actions{display:flex;gap:8px;margin-top:9px}
-#syncBanner .sync-actions button{flex:1;border:1px solid #e3cba0;background:#fff;border-radius:8px;padding:6px 8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:#6b5432}
-#syncBanner .sync-actions button.primary{background:#e8a33d;border-color:#e8a33d;color:#fff}
+#syncBanner,#fileSyncBanner{position:fixed;top:74px;right:18px;z-index:300;max-width:360px;background:#fff9ef;border:1px solid #ecd9b8;border-left:4px solid #e8a33d;border-radius:12px;box-shadow:0 14px 30px rgba(80,50,25,.2);padding:12px 14px;font-size:12.5px;color:#5b4a33}
+#syncBanner[hidden],#fileSyncBanner[hidden]{display:none}
+#syncBanner strong,#fileSyncBanner strong{display:block;margin-bottom:4px}
+#syncBanner .sync-actions,#fileSyncBanner .sync-actions{display:flex;gap:8px;margin-top:9px}
+#syncBanner .sync-actions button,#fileSyncBanner .sync-actions button{flex:1;border:1px solid #e3cba0;background:#fff;border-radius:8px;padding:6px 8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:#6b5432}
+#syncBanner .sync-actions button.primary,#fileSyncBanner .sync-actions button.primary{background:#e8a33d;border-color:#e8a33d;color:#fff}
 @media(max-width:700px){.account-bar{padding:0 8px}.account-chip .acc-email{max-width:90px}}
 @media print{body{background:#fff}}
 </style>
@@ -1557,6 +1557,19 @@ input.open-input[type=number]{border-radius:10px;height:28px}
             <button class="btn btn-danger" data-action="wipe-data">Xóa toàn bộ</button>
           </div>
           <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+          <div class="file-sync-box" style="margin-top:14px;padding-top:12px;border-top:1px dashed #eadccf">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <strong style="font-size:13px">Đồng bộ qua Google Drive / thư mục chung</strong>
+              <span id="fileSyncState" class="tag">Chưa kết nối</span>
+            </div>
+            <p class="muted small" style="margin:6px 0 8px">Chọn một file JSON trong thư mục Google Drive (hoặc thư mục dùng chung). Máy khác mở cùng file sẽ tự nhận dữ liệu mới. Dùng Chrome hoặc Edge.</p>
+            <div class="btn-row">
+              <button class="btn btn-primary" data-action="file-sync-open" id="fileSyncOpenBtn">Mở file có sẵn</button>
+              <button class="btn" data-action="file-sync-create" id="fileSyncCreateBtn">Tạo file mới</button>
+              <button class="btn" data-action="file-sync-disconnect" id="fileSyncDisconnectBtn" hidden>Ngắt kết nối</button>
+            </div>
+            <p class="muted small" id="fileSyncHint" style="margin:8px 0 0">Chưa bật đồng bộ qua file.</p>
+          </div>
         </div>
       </div>
       <div class="panel">
@@ -2362,6 +2375,14 @@ input.open-input[type=number]{border-radius:10px;height:28px}
     <button type="button" id="syncOverwriteBtn">Ghi đè bằng dữ liệu máy này</button>
   </div>
 </div>
+<div id="fileSyncBanner" hidden>
+  <strong id="fileSyncBannerTitle">Cần kết nối lại file dữ liệu</strong>
+  <span id="fileSyncBannerText"></span>
+  <div class="sync-actions">
+    <button type="button" class="primary" id="fileSyncReconnectBtn">Kết nối lại</button>
+    <button type="button" id="fileSyncDismissBtn">Để sau</button>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ====== CẤU HÌNH SUPABASE ======
@@ -2538,7 +2559,9 @@ function save() {
   }
   const json = JSON.stringify(db);
   try { localStorage.setItem(KEY, json); } catch (e) {}
+  writeLocalMeta(json);
   cloudScheduleSave(json);
+  fileScheduleSave(json);
 }
 
 function load() {
@@ -2641,6 +2664,572 @@ function load() {
 }
 
 let cloud = null;
+
+// ====== ĐỒNG BỘ QUA FILE (Google Drive / thư mục chung) ======
+const FILE_SYNC_DB = 'so_ke_toan_file_sync';
+const FILE_SYNC_STORE = 'handles';
+const FILE_SYNC_KEY = 'ledger';
+const LOCAL_SAVED_AT = KEY + '_saved_at';
+const LOCAL_HASH = KEY + '_hash';
+let fileSync = null;
+let fileSyncListenersBound = false;
+
+function hashString(s) {
+  s = String(s == null ? '' : s);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36) + ':' + s.length.toString(36);
+}
+
+function fileSyncSupported() {
+  return !!(window.showOpenFilePicker && window.showSaveFilePicker && window.indexedDB);
+}
+
+function idbFileSync() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(FILE_SYNC_DB, 1);
+    req.onupgradeneeded = () => { try { req.result.createObjectStore(FILE_SYNC_STORE); } catch (e) {} };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbFileGet(key) {
+  const dbx = await idbFileSync();
+  return new Promise((resolve, reject) => {
+    const tx = dbx.transaction(FILE_SYNC_STORE, 'readonly');
+    const req = tx.objectStore(FILE_SYNC_STORE).get(key);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbFileSet(key, value) {
+  const dbx = await idbFileSync();
+  return new Promise((resolve, reject) => {
+    const tx = dbx.transaction(FILE_SYNC_STORE, 'readwrite');
+    tx.objectStore(FILE_SYNC_STORE).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbFileDel(key) {
+  const dbx = await idbFileSync();
+  return new Promise((resolve, reject) => {
+    const tx = dbx.transaction(FILE_SYNC_STORE, 'readwrite');
+    tx.objectStore(FILE_SYNC_STORE).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function isLedgerData(d) {
+  return !!d && typeof d === 'object' && !Array.isArray(d) &&
+    (Array.isArray(d.products) || Array.isArray(d.docs) || Array.isArray(d.cash) || Array.isArray(d.materials));
+}
+
+function readLocalSavedAt() {
+  try { return Number(localStorage.getItem(LOCAL_SAVED_AT)) || 0; } catch (e) { return 0; }
+}
+
+function writeLocalMeta(json) {
+  try {
+    localStorage.setItem(LOCAL_SAVED_AT, String(Date.now()));
+    localStorage.setItem(LOCAL_HASH, hashString(json));
+  } catch (e) {}
+}
+
+function fileSyncHintText() {
+  const el = $('#fileSyncHint');
+  if (!el) return;
+  if (fileSync && fileSync.ready) {
+    el.innerHTML = 'Đang đồng bộ với file <strong>' + esc(fileSync.fileName) + '</strong>. ' +
+      (fileSync.lastWriteAt ? 'Lần ghi gần nhất: ' + new Date(fileSync.lastWriteAt).toLocaleTimeString('vi-VN') + '.' : '');
+  } else if (fileSync && fileSync.handle) {
+    el.textContent = 'Đã chọn file ' + fileSync.fileName + ' nhưng chưa được cấp quyền ghi. Bấm "Kết nối lại" khi trình duyệt hỏi.';
+  } else {
+    el.textContent = 'Chưa bật đồng bộ qua file.';
+  }
+}
+
+function renderFileSyncState() {
+  const stateEl = $('#fileSyncState');
+  const openBtn = $('#fileSyncOpenBtn');
+  const createBtn = $('#fileSyncCreateBtn');
+  const discBtn = $('#fileSyncDisconnectBtn');
+  if (stateEl) {
+    if (fileSync && fileSync.ready) {
+      stateEl.textContent = 'Đang bật';
+      stateEl.className = 'tag tag-green';
+    } else if (fileSync && fileSync.handle) {
+      stateEl.textContent = 'Cần kết nối lại';
+      stateEl.className = 'tag tag-orange';
+    } else {
+      stateEl.textContent = 'Chưa kết nối';
+      stateEl.className = 'tag';
+    }
+  }
+  if (openBtn) openBtn.hidden = !!(fileSync && fileSync.handle);
+  if (createBtn) createBtn.hidden = !!(fileSync && fileSync.handle);
+  if (discBtn) discBtn.hidden = !(fileSync && fileSync.handle);
+  fileSyncHintText();
+}
+
+function fileSyncShowAccount() {
+  if (!fileSync || !fileSync.handle) return;
+  const bar = $('#accountBar');
+  const email = $('#accountEmail');
+  const logout = $('#logoutBtn');
+  if (bar) bar.hidden = false;
+  if (email) email.textContent = '📄 ' + fileSync.fileName;
+  if (logout) logout.hidden = true;
+  const chip = $('#accountChip');
+  if (chip) chip.title = 'Đồng bộ qua file: ' + fileSync.fileName;
+  const note = $('#backupNote');
+  if (note) note.textContent = 'Dữ liệu được đồng bộ tự động qua file "' + fileSync.fileName + '" (đặt trong Google Drive hoặc thư mục dùng chung) và lưu tạm trong trình duyệt. Vẫn nên tải bản sao lưu định kỳ để dự phòng.';
+}
+
+function fileSyncHideAccount() {
+  if (cloud && cloud.ready) return;
+  const bar = $('#accountBar');
+  if (bar) bar.hidden = true;
+  const logout = $('#logoutBtn');
+  if (logout) logout.hidden = false;
+}
+
+function fileSyncStatusText(status) {
+  return ({
+    saved: 'Đã ghi dữ liệu vào file',
+    saving: 'Đang ghi dữ liệu vào file...',
+    pending: 'Chờ ghi vào file...',
+    error: 'Không ghi được file - sẽ tự thử lại',
+    conflict: 'File có dữ liệu mới hơn, cần chọn cách xử lý',
+    remote: 'File vừa thay đổi trên máy khác'
+  })[status] || status;
+}
+
+function fileSyncShowBanner(kind, text) {
+  const b = $('#fileSyncBanner');
+  if (!b) return;
+  const t = $('#fileSyncBannerTitle');
+  const s = $('#fileSyncBannerText');
+  const primary = $('#fileSyncReconnectBtn');
+  const dismiss = $('#fileSyncDismissBtn');
+  if (kind === 'permission') {
+    if (t) t.textContent = 'Cần kết nối lại file dữ liệu';
+    if (s) s.textContent = text || ('Trình duyệt cần cậu cho phép lại quyền ghi vào file ' + (fileSync ? fileSync.fileName : '') + '. Bấm "Kết nối lại" để tiếp tục đồng bộ.');
+    if (primary) { primary.textContent = 'Kết nối lại'; primary.onclick = fileSyncReconnect; }
+    if (dismiss) { dismiss.hidden = false; dismiss.textContent = 'Để sau'; dismiss.onclick = () => { b.hidden = true; }; }
+  } else if (kind === 'conflict') {
+    if (t) t.textContent = 'File vừa thay đổi trên máy khác';
+    if (s) s.textContent = text || 'Máy này cũng có thay đổi chưa ghi vào file. Tải dữ liệu mới từ file hay ghi đè bằng dữ liệu máy này?';
+    if (primary) { primary.textContent = 'Tải dữ liệu từ file'; primary.onclick = () => fileSyncPull(true); }
+    if (dismiss) { dismiss.hidden = false; dismiss.textContent = 'Ghi đè file'; dismiss.onclick = () => fileSyncForcePush(); }
+  }
+  b.hidden = false;
+}
+
+function fileSyncHideBanner() {
+  const b = $('#fileSyncBanner');
+  if (b) b.hidden = true;
+}
+
+async function fileSyncPick(create) {
+  if (!fileSyncSupported()) { toast('Trình duyệt không hỗ trợ đồng bộ qua file. Hãy dùng Chrome hoặc Edge bản mới.', 'error'); return; }
+  if (cloud && cloud.ready) { toast('Đang dùng Supabase nên không bật đồng bộ qua file.', 'warn'); return; }
+  const types = [{ description: 'Dữ liệu sổ kế toán', accept: { 'application/json': ['.json'] } }];
+  try {
+    const handle = create
+      ? await window.showSaveFilePicker({ suggestedName: 'so-ke-toan-data.json', types })
+      : (await window.showOpenFilePicker({ multiple: false, types }))[0];
+    if (!handle) return;
+    await fileSyncAttach(handle, create);
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    if (e && /Đã hủy kết nối file/.test(e.message || '')) return;
+    toast('Không mở được file: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+async function fileSyncAttach(handle, create) {
+  let perm = 'granted';
+  try { perm = await handle.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+  if (perm !== 'granted') {
+    try { perm = await handle.requestPermission({ mode: 'readwrite' }); } catch (e) {}
+  }
+  if (perm !== 'granted') {
+    await idbFileSet(FILE_SYNC_KEY, handle);
+    fileSync = Object.assign(fileSync || {}, { handle: handle, ready: false, fileName: handle.name });
+    fileSyncShowAccount();
+    renderFileSyncState();
+    fileSyncShowBanner('permission');
+    return;
+  }
+  await idbFileSet(FILE_SYNC_KEY, handle);
+  const old = fileSync;
+  fileSync = {
+    handle: handle,
+    fileName: handle.name,
+    ready: false,
+    dirty: false,
+    suppress: true,
+    timer: null,
+    pushing: false,
+    pendingJSON: null,
+    lastModified: 0,
+    lastHash: '',
+    lastWriteAt: 0,
+    conflict: false,
+    pollTimer: null
+  };
+  try {
+    const f = await handle.getFile();
+    fileSync.lastModified = f.lastModified;
+    const text = await f.text();
+    const localJson = JSON.stringify(db);
+    const localHash = hashString(localJson);
+    if (create || !text.trim()) {
+      // File mới: ghi dữ liệu hiện tại vào file.
+      await fileSyncWriteNow(localJson, true);
+    } else {
+      let data = null;
+      try { data = JSON.parse(text); } catch (e) {}
+      if (!isLedgerData(data)) throw new Error('File JSON không phải dữ liệu sổ kế toán.');
+      const fileHash = hashString(JSON.stringify(data));
+      if (fileHash !== localHash) {
+        const useFile = confirm('File "' + handle.name + '" đã có dữ liệu sổ kế toán.\n\nBấm OK để TẢI DỮ LIỆU TỪ FILE (thay thế dữ liệu đang mở trên máy này).\nBấm Cancel để GIỮ DỮ LIỆU TRÊN MÁY.');
+        if (useFile) {
+          try {
+            localStorage.setItem(KEY + '_backup_before_sync', localJson);
+          } catch (e) {}
+          localStorage.setItem(KEY, JSON.stringify(data));
+          localStorage.setItem(LOCAL_SAVED_AT, String(f.lastModified));
+          localStorage.setItem(LOCAL_HASH, fileHash);
+          fileSync.suppress = true;
+          try { load(); } finally { fileSync.suppress = false; }
+          renderAll();
+          fileSync.lastHash = hashString(JSON.stringify(db));
+          toast('Đã tải dữ liệu từ file ' + handle.name);
+        } else {
+          if (!confirm('Ghi đè file "' + handle.name + '" bằng dữ liệu đang mở trên máy này? Dữ liệu cũ trong file sẽ bị thay thế.')) {
+            throw new Error('Đã hủy kết nối file.');
+          }
+          await fileSyncWriteNow(localJson, true);
+        }
+      } else {
+        fileSync.lastHash = fileHash;
+      }
+    }
+    fileSync.ready = true;
+    if (!fileSync.lastHash) fileSync.lastHash = hashString(JSON.stringify(db));
+    fileSync.suppress = false;
+    fileSyncStartPolling();
+    fileSyncShowAccount();
+    renderFileSyncState();
+    setSyncStatus('saved');
+    hideSyncBanner();
+    fileSyncHideBanner();
+    toast('Đã kết nối đồng bộ qua file ' + handle.name);
+  } catch (e) {
+    fileSync = old || null;
+    try {
+      if (old && old.handle) await idbFileSet(FILE_SYNC_KEY, old.handle);
+      else await idbFileDel(FILE_SYNC_KEY);
+    } catch (err) {}
+    throw e;
+  }
+}
+
+async function fileSyncReconnect() {
+  if (!fileSync || !fileSync.handle) { fileSyncPick(false); return; }
+  try {
+    const perm = await fileSync.handle.requestPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') { toast('Chưa được cấp quyền ghi file.', 'warn'); return; }
+    await fileSyncAttach(fileSync.handle, false);
+  } catch (e) {
+    toast('Không kết nối lại được: ' + (e && e.message ? e.message : e), 'error');
+  }
+}
+
+async function fileSyncWriteNow(json, force) {
+  if (!fileSync || !fileSync.handle) return false;
+  const text = json || JSON.stringify(db);
+  const hash = hashString(text);
+  if (!force && hash === fileSync.lastHash) {
+    fileSync.dirty = false;
+    fileSync.pendingJSON = null;
+    return true;
+  }
+  fileSync.pushing = true;
+  setSyncStatus('saving');
+  try {
+    const w = await fileSync.handle.createWritable();
+    await w.write(text);
+    await w.close();
+    const f = await fileSync.handle.getFile();
+    fileSync.lastModified = f.lastModified;
+    fileSync.lastHash = hash;
+    fileSync.lastWriteAt = Date.now();
+    fileSync.dirty = false;
+    fileSync.pendingJSON = null;
+    clearTimeout(fileSync.timer);
+    fileSync.timer = null;
+    writeLocalMeta(text);
+    setSyncStatus('saved');
+    fileSyncHintText();
+    return true;
+  } catch (e) {
+    fileSync.dirty = true;
+    fileSync.pendingJSON = text;
+    setSyncStatus('error');
+    clearTimeout(fileSync.timer);
+    fileSync.timer = setTimeout(fileSyncFlush, 5000);
+    return false;
+  } finally {
+    fileSync.pushing = false;
+  }
+}
+
+function fileScheduleSave(json) {
+  if (!fileSync || !fileSync.ready || fileSync.suppress) return;
+  const hash = hashString(json);
+  if (hash === fileSync.lastHash) return;
+  fileSync.dirty = true;
+  fileSync.pendingJSON = json;
+  if (fileSync.conflict) {
+    setSyncStatus('conflict');
+    return;
+  }
+  clearTimeout(fileSync.timer);
+  fileSync.timer = setTimeout(fileSyncFlush, 900);
+  setSyncStatus('pending');
+}
+
+async function fileSyncFlush() {
+  if (!fileSync || !fileSync.ready || !fileSync.dirty) return;
+  if (fileSync.conflict) {
+    clearTimeout(fileSync.timer);
+    fileSync.timer = null;
+    setSyncStatus('conflict');
+    return;
+  }
+  clearTimeout(fileSync.timer);
+  fileSync.timer = null;
+  const payload = fileSync.pendingJSON || JSON.stringify(db);
+  const payloadHash = hashString(payload);
+  // Kiểm tra file có thay đổi từ máy khác ngay trước khi ghi để tránh ghi đè.
+  try {
+    const f = await fileSync.handle.getFile();
+    if (f.lastModified > fileSync.lastModified) {
+      const text = await f.text();
+      const data = JSON.parse(text);
+      if (isLedgerData(data)) {
+        const fileHash = hashString(JSON.stringify(data));
+        fileSync.lastModified = f.lastModified;
+        if (fileHash === payloadHash) {
+          fileSync.lastHash = fileHash;
+          fileSync.dirty = false;
+          fileSync.pendingJSON = null;
+          setSyncStatus('saved');
+          return;
+        }
+        if (fileHash !== fileSync.lastHash) {
+          fileSync.conflict = true;
+          setSyncStatus('conflict');
+          fileSyncShowBanner('conflict');
+          return;
+        }
+      }
+    }
+  } catch (e) {}
+  await fileSyncWriteNow(payload, false);
+}
+
+async function fileSyncPull(force) {
+  if (!fileSync || !fileSync.handle) return false;
+  try {
+    const f = await fileSync.handle.getFile();
+    if (!force && f.lastModified <= fileSync.lastModified) return false;
+    const text = await f.text();
+    const data = JSON.parse(text);
+    if (!isLedgerData(data)) throw new Error('invalid');
+    const fileHash = hashString(JSON.stringify(data));
+    if (fileHash === hashString(JSON.stringify(db)) && !fileSync.dirty) {
+      fileSync.lastModified = f.lastModified;
+      fileSync.lastHash = fileHash;
+      return true;
+    }
+    fileSync.suppress = true;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(data));
+      localStorage.setItem(LOCAL_SAVED_AT, String(f.lastModified));
+      localStorage.setItem(LOCAL_HASH, fileHash);
+      load();
+    } finally { fileSync.suppress = false; }
+    fileSync.lastModified = f.lastModified;
+    fileSync.lastHash = hashString(JSON.stringify(db));
+    fileSync.dirty = false;
+    fileSync.pendingJSON = null;
+    fileSync.conflict = false;
+    clearTimeout(fileSync.timer);
+    fileSync.timer = null;
+    fileSyncHideBanner();
+    renderAll();
+    setSyncStatus('saved');
+    toast('Đã tải dữ liệu mới từ file');
+    return true;
+  } catch (e) {
+    toast('Không tải được dữ liệu từ file: ' + (e && e.message ? e.message : e), 'error');
+    return false;
+  }
+}
+
+async function fileSyncForcePush() {
+  if (!confirm('Ghi đè file dữ liệu bằng dữ liệu đang mở trên máy này? Thay đổi chưa tải trên máy khác sẽ bị mất.')) return;
+  fileSyncHideBanner();
+  if (fileSync) fileSync.conflict = false;
+  await fileSyncWriteNow(JSON.stringify(db), true);
+  toast('Đã ghi đè dữ liệu vào file');
+}
+
+async function fileSyncCheck() {
+  if (!fileSync || !fileSync.ready || fileSync.pushing) return;
+  if (document.hidden) return;
+  try {
+    const f = await fileSync.handle.getFile();
+    if (f.lastModified <= fileSync.lastModified) return;
+    const text = await f.text();
+    const data = JSON.parse(text);
+    if (!isLedgerData(data)) return;
+    const fileHash = hashString(JSON.stringify(data));
+    if (fileHash === hashString(JSON.stringify(db))) {
+      fileSync.lastModified = f.lastModified;
+      fileSync.lastHash = fileHash;
+      return;
+    }
+    fileSync.lastModified = f.lastModified;
+    if (fileSync.dirty || document.querySelector('.modal.open')) {
+      fileSync.conflict = true;
+      setSyncStatus('conflict');
+      fileSyncShowBanner('conflict');
+      return;
+    }
+    await fileSyncPull(true);
+  } catch (e) {}
+}
+
+function fileSyncStartPolling() {
+  if (!fileSync || fileSync.pollTimer) return;
+  fileSync.pollTimer = setInterval(fileSyncCheck, 15000);
+  if (fileSyncListenersBound) return;
+  fileSyncListenersBound = true;
+  window.addEventListener('focus', fileSyncCheck);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (fileSync && (fileSync.dirty || fileSync.timer)) fileSyncFlush();
+    } else {
+      fileSyncCheck();
+    }
+  });
+  window.addEventListener('pagehide', () => { if (fileSync && (fileSync.dirty || fileSync.timer)) fileSyncFlush(); });
+}
+
+async function fileSyncDisconnect() {
+  if (!confirm('Ngắt đồng bộ qua file? Dữ liệu trên máy vẫn được giữ, file trên Google Drive không bị xóa.')) return;
+  if (fileSync) {
+    if (fileSync.dirty) await fileSyncFlush();
+    clearInterval(fileSync.pollTimer);
+    clearTimeout(fileSync.timer);
+    fileSync = null;
+  }
+  try { await idbFileDel(FILE_SYNC_KEY); } catch (e) {}
+  fileSyncHideBanner();
+  fileSyncHideAccount();
+  renderFileSyncState();
+  const note = $('#backupNote');
+  if (note && !(cloud && cloud.ready)) note.textContent = 'Dữ liệu được lưu trong trình duyệt bằng localStorage. Hãy tải bản sao lưu định kỳ để tránh mất dữ liệu.';
+  toast('Đã ngắt đồng bộ qua file');
+}
+
+async function fileSyncBoot(localSavedAtBeforeBoot) {
+  if (!fileSyncSupported()) return;
+  let handle = null;
+  try { handle = await idbFileGet(FILE_SYNC_KEY); } catch (e) {}
+  if (!handle) return;
+  fileSync = {
+    handle: handle,
+    fileName: handle.name,
+    ready: false,
+    dirty: false,
+    suppress: false,
+    timer: null,
+    pushing: false,
+    pendingJSON: null,
+    lastModified: 0,
+    lastHash: '',
+    lastWriteAt: 0,
+    conflict: false,
+    pollTimer: null
+  };
+  let perm = 'prompt';
+  try { perm = await handle.queryPermission({ mode: 'readwrite' }); } catch (e) {}
+  if (perm === 'granted') {
+    try {
+      const f = await handle.getFile();
+      fileSync.lastModified = f.lastModified;
+      const text = await f.text();
+      const localRaw = (() => { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
+      let fromFile = false;
+      if (text.trim()) {
+        let data = null;
+        try { data = JSON.parse(text); } catch (e) {}
+        if (isLedgerData(data)) {
+          const fileJson = JSON.stringify(data);
+          const fileHash = hashString(fileJson);
+          const localHash = localRaw ? hashString(localRaw) : '';
+          if (localRaw && localHash === fileHash) {
+            fileSync.lastHash = fileHash;
+          } else if (!localRaw || f.lastModified > (localSavedAtBeforeBoot || 0)) {
+            try {
+              localStorage.setItem(KEY, fileJson);
+              localStorage.setItem(LOCAL_SAVED_AT, String(f.lastModified));
+              localStorage.setItem(LOCAL_HASH, fileHash);
+            } catch (e) {}
+            fileSync.lastHash = fileHash;
+            fromFile = true;
+          }
+        }
+      }
+      if (fromFile) {
+        fileSync.suppress = true;
+        try { load(); renderAll(); } finally { fileSync.suppress = false; }
+        fileSync.lastHash = hashString(JSON.stringify(db));
+      }
+      fileSync.ready = true;
+      const finalJson = JSON.stringify(db);
+      if (hashString(finalJson) !== fileSync.lastHash) {
+        await fileSyncWriteNow(finalJson, true);
+      } else {
+        setSyncStatus('saved');
+      }
+      fileSyncStartPolling();
+      fileSyncShowAccount();
+      renderFileSyncState();
+      return;
+    } catch (e) {
+      // Nếu file lỗi/không đọc được thì vẫn chạy bình thường, hiện banner để chọn lại.
+      console.warn('File sync boot failed:', e);
+    }
+  }
+  fileSyncShowAccount();
+  renderFileSyncState();
+  fileSyncShowBanner('permission');
+}
+
 
 function cloudScheduleSave(json) {
   if (!cloud || !cloud.ready || cloud.suppress) return;
@@ -2799,14 +3388,20 @@ function setSyncStatus(status) {
   if (!dot) return;
   dot.className = 'sync-dot ' + status;
   const chip = $('#accountChip');
-  if (chip) chip.title = ({
-    saved: 'Đã đồng bộ với đám mây',
-    saving: 'Đang lưu lên đám mây...',
-    pending: 'Chờ đồng bộ...',
-    error: 'Lỗi đồng bộ - sẽ tự thử lại',
-    conflict: 'Có xung đột dữ liệu, cần chọn cách xử lý',
-    remote: 'Có dữ liệu mới từ máy khác'
-  })[status] || '';
+  if (chip) {
+    if (fileSync && fileSync.handle) {
+      chip.title = fileSyncStatusText(status);
+    } else {
+      chip.title = ({
+        saved: 'Đã đồng bộ với đám mây',
+        saving: 'Đang lưu lên đám mây...',
+        pending: 'Chờ đồng bộ...',
+        error: 'Lỗi đồng bộ - sẽ tự thử lại',
+        conflict: 'Có xung đột dữ liệu, cần chọn cách xử lý',
+        remote: 'Có dữ liệu mới từ máy khác'
+      })[status] || '';
+    }
+  }
 }
 
 function hideSyncBanner() {
@@ -2847,8 +3442,10 @@ function authError(msg) {
 function cloudShowAccount() {
   const bar = $('#accountBar');
   const email = $('#accountEmail');
+  const logout = $('#logoutBtn');
   if (bar) bar.hidden = false;
   if (email) email.textContent = (cloud.user && cloud.user.email) || '';
+  if (logout) logout.hidden = false;
   const note = $('#backupNote');
   if (note) note.textContent = 'Dữ liệu được đồng bộ tự động lên đám mây (Supabase) và lưu tạm trong trình duyệt. Vẫn nên tải bản sao lưu định kỳ để dự phòng.';
   setSyncStatus('saved');
@@ -2948,7 +3545,11 @@ async function cloudStart() {
 }
 
 async function bootApp() {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) { init(); return; }
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+    const bootSavedAt = readLocalSavedAt();
+    init();
+    return fileSyncBoot(bootSavedAt);
+  }
   bindAuthUI();
   if (!(window.supabase && window.supabase.createClient)) {
     showAuth(true);
@@ -8475,6 +9076,7 @@ function renderData() {
     '</div>'
   ).join('');
   renderCloseStatus();
+  renderFileSyncState();
 }
 
 function openOpeningStockModal() {
@@ -10641,6 +11243,10 @@ function restoreJSON(e) {
     try {
       const d = JSON.parse(reader.result);
       if (!d || !Array.isArray(d.products) || !Array.isArray(d.docs) || !Array.isArray(d.cash)) throw new Error('invalid');
+      if (fileSync && fileSync.ready && !confirm('Thay thế dữ liệu đang đồng bộ bằng file sao lưu này? Dữ liệu hiện tại trên máy và trong file đồng bộ sẽ bị thay thế.')) {
+        e.target.value = '';
+        return;
+      }
       db = {
         openingCash: Number(d.openingCash) || 0,
         openingBank: d.openingBank == null ? null : (Number(d.openingBank) || 0),
@@ -10697,7 +11303,7 @@ function restoreJSON(e) {
 }
 
 function loadSample() {
-  if (!confirm('Nạp dữ liệu mẫu sẽ thay thế toàn bộ dữ liệu hiện tại. Tiếp tục?')) return;
+  if (!confirm('Nạp dữ liệu mẫu sẽ thay thế toàn bộ dữ liệu hiện tại' + (fileSync && fileSync.ready ? ' VÀ file đang đồng bộ' : '') + '. Tiếp tục?')) return;
   db = sampleData();
   ensureCalcRuns();
   ensureOpeningData();
@@ -10717,7 +11323,7 @@ function loadSample() {
 }
 
 function wipeData() {
-  if (!confirm('Xóa toàn bộ dữ liệu? Hành động này không thể hoàn tác.')) return;
+  if (!confirm('Xóa toàn bộ dữ liệu' + (fileSync && fileSync.ready ? ' trên máy này VÀ trong file đồng bộ' : '') + '? Hành động này không thể hoàn tác.')) return;
   db = { openingCash: 0, openingBank: 0, openingReceivables: [], openingPayables: [], openingEmployees: [], openingWip: [], advances: [], openingOthers: { tools: 0, fixedAssets: 0, prepaid: 0, unearned: 0, wip: 0 }, closedThrough: '', closeHistory: [], partners: [], employees: [], products: [], materials: [], boms: [], productions: [], materialReceipts: [], expenses: [], expenseCategories: [], costAllocations: [], costMethods: {}, calcRuns: { materials: {}, costing: {}, cogs: {} }, docs: [], cash: [], bankAccounts: [] };
   ensureBankAccounts();
   save();
@@ -10866,6 +11472,9 @@ function handleAction(btn) {
     case 'save-opening-stock': saveOpeningStock(); break;
     case 'download-json': downloadJSON(); break;
     case 'restore-json-btn': $('#restoreFile').click(); break;
+    case 'file-sync-open': fileSyncPick(false); break;
+    case 'file-sync-create': fileSyncPick(true); break;
+    case 'file-sync-disconnect': fileSyncDisconnect(); break;
     case 'load-sample': loadSample(); break;
     case 'wipe-data': wipeData(); break;
     case 'print-report': window.print(); break;

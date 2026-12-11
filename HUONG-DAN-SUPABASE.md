@@ -1,5 +1,7 @@
 # Hướng dẫn đưa Sổ Kế Toán vào dùng thực tế (Supabase)
 
+> Chưa muốn tạo tài khoản Supabase? Xem `HUONG-DAN-DONG-BO-FILE.md` để đồng bộ qua Google Drive mà không cần đăng ký.
+
 ## 1. Tạo project Supabase (miễn phí)
 
 1. Vào https://supabase.com → đăng ký/đăng nhập → **New project**.
